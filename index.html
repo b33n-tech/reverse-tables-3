@@ -1,0 +1,2367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EntityForge</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0e0f11; --surface:#161719; --surface2:#1e2024; --surface3:#26292f;
+  --border:#2e3138; --border2:#3a3f4a;
+  --text:#e8eaf0; --text2:#8b90a0; --text3:#555b6a;
+  --accent:#c8f060; --accent2:#7dc8ff; --accent3:#f0a060; --accent4:#d060f0; --danger:#f06060;
+  --r:8px; --r2:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Mono',monospace;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;gap:12px;}
+.logo{font-family:'Fraunces',serif;font-size:20px;color:var(--accent);letter-spacing:-.5px;white-space:nowrap;}
+.logo span{color:var(--text2);font-weight:300;font-style:italic;}
+.tabs{display:flex;gap:2px;background:var(--bg);border-radius:var(--r);padding:3px;flex-shrink:0;}
+.tab{padding:6px 16px;border-radius:6px;font-family:'DM Mono',monospace;font-size:12px;cursor:pointer;transition:all .15s;color:var(--text2);background:transparent;border:none;}
+.tab.active{background:var(--surface3);color:var(--text);}
+.tab:hover:not(.active){color:var(--text);}
+.header-actions{display:flex;gap:6px;align-items:center;flex-shrink:0;}
+.btn{padding:7px 14px;border-radius:var(--r2);font-family:'DM Mono',monospace;font-size:12px;cursor:pointer;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);transition:all .15s;white-space:nowrap;}
+.btn:hover{background:var(--surface3);color:var(--text);}
+.btn:disabled{opacity:.35;cursor:not-allowed;}
+.btn.primary{background:var(--accent);color:#0e0f11;border-color:var(--accent);font-weight:500;}
+.btn.primary:hover{background:#d9ff70;}
+.btn.danger-btn{border-color:rgba(240,96,96,.3);color:var(--danger);}
+.btn.danger-btn:hover{background:rgba(240,96,96,.1);}
+main{flex:1;overflow:hidden;display:flex;position:relative;}
+/* MODEL */
+#space-model{width:100%;height:100%;display:flex;position:relative;}
+.model-canvas{flex:1;position:relative;overflow:hidden;cursor:default;}
+canvas.grid-bg{position:absolute;inset:0;pointer-events:none;}
+.canvas-inner{position:absolute;top:0;left:0;transform-origin:0 0;}
+#connections-svg{position:absolute;top:0;left:0;pointer-events:none;z-index:0;overflow:visible;}
+.zoom-controls{position:absolute;bottom:16px;left:16px;display:flex;flex-direction:column;gap:4px;z-index:50;}
+.zoom-btn{width:32px;height:32px;border-radius:var(--r2);border:1px solid var(--border2);background:var(--surface);color:var(--text2);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .1s;}
+.zoom-btn:hover{background:var(--surface3);color:var(--text);}
+.zoom-label{font-size:10px;color:var(--text3);text-align:center;padding:2px 0;}
+/* CARDS */
+.entity-card{position:absolute;width:264px;background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.4);cursor:default;user-select:none;z-index:10;}
+.entity-card.selected{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(125,200,255,.18);}
+.card-header{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:grab;border-bottom:1px solid var(--border);background:var(--surface2);}
+.card-header:active{cursor:grabbing;}
+.entity-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.card-title{flex:1;font-size:13px;font-weight:500;color:var(--text);background:transparent;border:none;outline:none;font-family:'DM Mono',monospace;}
+.card-count-badge{font-size:10px;color:var(--text3);padding:2px 6px;background:var(--surface3);border-radius:3px;cursor:pointer;}
+.card-count-badge:hover{color:var(--text2);}
+.card-del{font-size:12px;color:var(--text3);cursor:pointer;padding:2px;}
+.card-del:hover{color:var(--danger);}
+.card-props{padding:8px 0;min-height:28px;}
+.prop-row{display:flex;align-items:center;gap:5px;padding:4px 12px;transition:background .1s;}
+.prop-row:hover{background:var(--surface2);}
+.prop-name{flex:1;font-size:11px;color:var(--text2);background:transparent;border:none;outline:none;font-family:'DM Mono',monospace;}
+.prop-name:focus{color:var(--text);}
+.prop-type{font-size:10px;color:var(--text3);background:var(--surface3);border:none;outline:none;border-radius:3px;padding:2px 4px;font-family:'DM Mono',monospace;cursor:pointer;}
+.prop-link-btn{font-size:11px;color:var(--text3);cursor:pointer;padding:2px 4px;border-radius:3px;transition:all .1s;}
+.prop-link-btn:hover{color:var(--accent2);background:rgba(125,200,255,.1);}
+.prop-link-btn.linked{color:var(--accent3);}
+/* Linking mode */
+body.linking-mode .model-canvas{cursor:crosshair;}
+body.linking-mode .entity-card{transition:box-shadow .15s,border-color .15s;}
+body.linking-mode .entity-card:not(.link-source){border-color:rgba(125,200,255,.25);}
+body.linking-mode .entity-card:not(.link-source):hover{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(125,200,255,.2);}
+.entity-card.link-source{border-color:var(--accent)!important;box-shadow:0 0 0 2px rgba(200,240,96,.3),0 8px 40px rgba(0,0,0,.5)!important;}
+.prop-row.link-source-prop{background:rgba(200,240,96,.08)!important;}
+.prop-row.link-source-prop .prop-link-btn{color:var(--accent)!important;background:rgba(200,240,96,.15);}
+body.linking-mode .prop-row:not(.link-source-prop){cursor:pointer;}
+body.linking-mode .prop-row:not(.link-source-prop):hover{background:rgba(125,200,255,.1)!important;}
+body.linking-mode .prop-row:not(.link-source-prop):hover .prop-name{color:var(--accent2);}
+/* Linking hint bar */
+.link-hint{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--accent);border-radius:20px;padding:8px 18px;font-size:12px;color:var(--text2);z-index:200;display:flex;align-items:center;gap:12px;box-shadow:0 4px 20px rgba(0,0,0,.5);animation:tIn .2s ease;white-space:nowrap;}
+.link-hint strong{color:var(--accent);}
+.link-hint-cancel{font-size:11px;color:var(--text3);cursor:pointer;padding:2px 8px;border-radius:3px;border:1px solid var(--border2);background:var(--surface2);transition:all .1s;}
+.link-hint-cancel:hover{color:var(--danger);border-color:var(--danger);}
+/* Right-click context menu for existing links */
+.ctx-menu{position:fixed;background:var(--surface);border:1px solid var(--border2);border-radius:var(--r2);padding:4px;box-shadow:0 4px 20px rgba(0,0,0,.5);z-index:3000;min-width:180px;}
+.ctx-item{padding:8px 12px;font-size:12px;color:var(--text2);cursor:pointer;border-radius:3px;transition:background .1s;}
+.ctx-item:hover{background:var(--surface3);color:var(--text);}
+.ctx-item.danger:hover{background:rgba(240,96,96,.1);color:var(--danger);}
+.ctx-sep{height:1px;background:var(--border);margin:3px 0;}
+.prop-del{font-size:11px;color:var(--text3);cursor:pointer;opacity:0;}
+.prop-row:hover .prop-del{opacity:1;}
+.prop-del:hover{color:var(--danger);}
+.prop-link-tag{font-size:9px;padding:1px 4px;border-radius:2px;background:rgba(240,160,96,.15);color:var(--accent3);}
+.card-footer{padding:6px 12px 8px;border-top:1px solid var(--border);}
+.add-prop-btn{font-size:11px;color:var(--text3);cursor:pointer;display:flex;align-items:center;gap:4px;transition:color .1s;}
+.add-prop-btn:hover{color:var(--accent);}
+/* PANEL */
+.model-panel{width:268px;border-left:1px solid var(--border);background:var(--surface);flex-shrink:0;display:flex;flex-direction:column;overflow:hidden;}
+.panel-section{padding:14px 16px;border-bottom:1px solid var(--border);}
+.panel-label{font-size:10px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;}
+.add-entity-area{display:flex;flex-direction:column;gap:8px;}
+.input{width:100%;padding:8px 10px;border-radius:var(--r2);background:var(--bg);border:1px solid var(--border2);color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;transition:border-color .15s;}
+.input:focus{border-color:var(--accent2);}
+.input::placeholder{color:var(--text3);}
+.color-row{display:flex;gap:6px;flex-wrap:wrap;}
+.color-dot{width:20px;height:20px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .1s;}
+.color-dot:hover{transform:scale(1.2);}
+.color-dot.selected{border-color:var(--text);}
+.count-row{display:flex;gap:8px;align-items:center;}
+.count-row label{font-size:11px;color:var(--text2);}
+.count-input{width:70px;}
+.entity-list{flex:1;overflow-y:auto;padding:8px 0;}
+.entity-list-item{display:flex;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;transition:background .1s;}
+.entity-list-item:hover{background:var(--surface2);}
+.eli-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.eli-name{font-size:12px;color:var(--text2);flex:1;}
+.eli-count{font-size:10px;color:var(--text3);}
+/* DATA */
+#space-data{width:100%;height:100%;display:none;flex-direction:row;}
+.data-sidebar{width:214px;border-right:1px solid var(--border);background:var(--surface);flex-shrink:0;display:flex;flex-direction:column;}
+.data-sidebar-header{padding:12px 16px;border-bottom:1px solid var(--border);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;}
+.data-entity-list{flex:1;overflow-y:auto;}
+.data-entity-item{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;transition:background .1s;border-bottom:1px solid var(--border);}
+.data-entity-item:hover{background:var(--surface2);}
+.data-entity-item.active{background:var(--surface3);}
+.dei-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.dei-info{flex:1;min-width:0;}
+.dei-name{font-size:12px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dei-sub{font-size:10px;color:var(--text3);margin-top:2px;}
+.dei-filled{font-size:10px;color:var(--accent);font-weight:500;}
+.data-main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.data-toolbar{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0;background:var(--surface);flex-wrap:wrap;}
+.data-title{font-size:14px;color:var(--text);font-family:'Fraunces',serif;}
+.data-subtitle{font-size:11px;color:var(--text3);}
+.spacer{flex:1;}
+.row-count-tag{font-size:11px;color:var(--text3);padding:4px 8px;background:var(--surface3);border-radius:3px;}
+.table-wrap{flex:1;overflow:auto;}
+table{border-collapse:collapse;min-width:100%;font-size:12px;}
+thead{position:sticky;top:0;z-index:5;}
+th{background:var(--surface2);color:var(--text3);padding:8px 12px;text-align:left;font-weight:500;border-bottom:1px solid var(--border);border-right:1px solid var(--border);white-space:nowrap;font-size:11px;}
+th:first-child{background:var(--surface3);width:40px;text-align:center;}
+td{padding:0;border-bottom:1px solid var(--border);border-right:1px solid var(--border);vertical-align:middle;}
+td:first-child{padding:0;border-bottom:1px solid var(--border);border-right:1px solid var(--border);vertical-align:middle;}
+td.td-rn{position:relative;text-align:center;font-size:11px;color:var(--text3);background:var(--surface2);padding:0!important;min-width:40px;width:40px;}
+.cell-input{width:100%;min-width:100px;padding:7px 10px;background:transparent;border:none;outline:none;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;}
+.cell-input:focus{background:rgba(125,200,255,.06);}
+tr:hover td{background:rgba(255,255,255,.012);}
+tr:hover td.td-rn{background:var(--surface3)!important;}
+.cell-fk{width:100%;min-width:100px;padding:5px 8px;background:transparent;border:none;outline:none;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;cursor:pointer;}
+.cell-fk option{background:var(--surface2);}
+.cell-lookup{width:100%;padding:7px 10px;background:rgba(240,160,96,.05);border:none;color:var(--accent3);font-family:'DM Mono',monospace;font-size:12px;cursor:default;font-style:italic;}
+.cell-rollup{width:100%;padding:7px 10px;background:rgba(208,96,240,.05);border:none;color:var(--accent4);font-family:'DM Mono',monospace;font-size:12px;cursor:default;text-align:center;font-weight:500;}
+td.td-lookup{background:rgba(240,160,96,.03)!important;}
+td.td-rollup{background:rgba(208,96,240,.03)!important;}
+.th-fk{color:var(--accent2)!important;}
+.th-lookup{color:var(--accent3)!important;}
+.th-rollup{color:var(--accent4)!important;}
+.th-chip{display:inline-block;font-size:9px;padding:1px 4px;border-radius:2px;margin-left:3px;}
+.th-chip.fk{background:rgba(125,200,255,.15);color:var(--accent2);}
+.th-chip.lookup{background:rgba(240,160,96,.15);color:var(--accent3);}
+.th-chip.rollup{background:rgba(208,96,240,.15);color:var(--accent4);}
+.empty-data{flex:1;display:flex;align-items:center;justify-content:center;color:var(--text3);flex-direction:column;gap:8px;}
+.empty-data .big{font-family:'Fraunces',serif;font-size:22px;color:var(--text2);font-style:italic;}
+/* ── SPREADSHEET FEATURES ── */
+td.sel{background:rgba(125,200,255,.13)!important;outline:1px solid rgba(125,200,255,.4);outline-offset:-1px;}
+td.sel-anchor{background:rgba(125,200,255,.22)!important;outline:2px solid var(--accent2);outline-offset:-2px;position:relative;}
+tr.row-sel td{background:rgba(125,200,255,.07)!important;}
+tr.row-sel td.td-rn{background:rgba(125,200,255,.15)!important;}
+.fill-handle{position:absolute;bottom:-4px;right:-4px;width:8px;height:8px;background:var(--accent2);border:2px solid var(--surface);border-radius:1px;cursor:crosshair;z-index:20;}
+td.fill-prev{background:rgba(125,200,255,.06)!important;outline:1px dashed var(--accent2);outline-offset:-1px;}
+@keyframes pasteFlash{0%{background:rgba(200,240,96,.3);}100%{background:transparent;}}
+td.paste-flash{animation:pasteFlash .35s ease;}
+th.th-col{cursor:default;position:relative;}
+th.col-drag-over-left::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent2);z-index:10;}
+th.col-drag-over-right::after{content:'';position:absolute;right:0;top:0;bottom:0;width:3px;background:var(--accent2);z-index:10;}
+th.col-dragging{opacity:.35;}
+.col-drag-handle{display:inline-block;cursor:grab;color:var(--text3);padding:0 2px;font-size:10px;opacity:0;transition:opacity .1s;vertical-align:middle;user-select:none;}
+th.th-col:hover .col-drag-handle{opacity:.7;}
+/* Row / col delete */
+th.th-col{position:relative;}
+.col-del{display:inline-block;font-size:10px;color:var(--text3);cursor:pointer;opacity:0;padding:1px 4px;border-radius:3px;transition:all .1s;margin-left:4px;vertical-align:middle;}
+th.th-col:hover .col-del{opacity:1;}
+.col-del:hover{color:var(--danger);background:rgba(240,96,96,.15);}
+td.td-rn{position:relative;text-align:center;font-size:11px;color:var(--text3);background:var(--surface2);padding:0!important;min-width:40px;width:40px;}
+.rn-num{display:flex;align-items:center;justify-content:center;height:100%;padding:7px 4px;transition:opacity .1s;}
+tr:hover .rn-num{opacity:0;}
+.rn-del{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--danger);cursor:pointer;opacity:0;transition:opacity .1s;}
+tr:hover .rn-del{opacity:1;}
+.rn-del:hover{background:rgba(240,96,96,.1);}
+/* Link edit badge on th */
+.th-link-edit{cursor:pointer;border-radius:3px;padding:1px 2px;transition:background .1s;}
+.th-link-edit:hover{background:rgba(255,255,255,.08);}
+.lk-edit-icon{font-size:9px;color:var(--text3);opacity:0;margin-left:2px;transition:opacity .1s;}
+th:hover .lk-edit-icon{opacity:1;}
+/* ── ENRICHIR PANEL ── */
+.enrich-panel{
+  position:fixed;background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);width:300px;
+  box-shadow:0 8px 40px rgba(0,0,0,.6);z-index:4000;
+  display:none;animation:enrichIn .15s ease;
+  overflow:hidden;
+}
+@keyframes enrichIn{from{opacity:0;transform:scale(.96) translateY(-4px);}}
+.enrich-panel.show{display:flex;flex-direction:column;}
+.enrich-header{
+  padding:12px 14px 10px;border-bottom:1px solid var(--border);
+  display:flex;align-items:flex-start;gap:8px;
+}
+.enrich-key-label{font-size:10px;color:var(--text3);margin-bottom:3px;text-transform:uppercase;letter-spacing:.06em;}
+.enrich-key-value{font-size:13px;color:var(--accent);font-weight:500;font-family:'Fraunces',serif;}
+.enrich-close{font-size:13px;color:var(--text3);cursor:pointer;padding:2px 5px;margin-left:auto;border-radius:3px;flex-shrink:0;line-height:1;}
+.enrich-close:hover{color:var(--text);background:var(--surface3);}
+.enrich-subtitle{font-size:10px;color:var(--text3);padding:8px 14px 4px;}
+.enrich-body{overflow-y:auto;max-height:320px;padding:4px 0 8px;}
+.enrich-empty{padding:16px 14px;font-size:12px;color:var(--text3);text-align:center;}
+.enrich-group{margin-bottom:2px;}
+.enrich-item{
+  display:flex;align-items:center;gap:10px;
+  padding:8px 14px;cursor:pointer;transition:background .1s;
+}
+.enrich-item:hover{background:var(--surface2);}
+.enrich-item.checked{background:rgba(200,240,96,.07);}
+.enrich-check{
+  width:16px;height:16px;border-radius:3px;border:1.5px solid var(--border2);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  transition:all .1s;background:var(--bg);
+}
+.enrich-item.checked .enrich-check{background:var(--accent);border-color:var(--accent);color:#0e0f11;}
+.enrich-check-icon{font-size:10px;display:none;}
+.enrich-item.checked .enrich-check-icon{display:block;}
+.enrich-prop-name{font-size:12px;color:var(--text);font-weight:500;flex:1;}
+.enrich-prop-val{font-size:11px;color:var(--text2);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.enrich-already{font-size:9px;color:var(--accent3);padding:1px 5px;border-radius:2px;background:rgba(240,160,96,.12);}
+.enrich-footer{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:6px;justify-content:flex-end;}
+.enrich-btn{padding:6px 14px;border-radius:var(--r2);font-family:'DM Mono',monospace;font-size:12px;cursor:pointer;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);transition:all .1s;}
+.enrich-btn:hover{background:var(--surface3);color:var(--text);}
+.enrich-btn.primary{background:var(--accent);color:#0e0f11;border-color:var(--accent);font-weight:500;}
+.enrich-btn.primary:hover{background:#d9ff70;}
+.enrich-btn.primary:disabled{opacity:.4;cursor:not-allowed;}
+/* Whole-column option */
+.enrich-col-opt{
+  margin:0 14px 0;padding:10px 12px;
+  background:rgba(200,240,96,.06);border:1px solid rgba(200,240,96,.2);
+  border-radius:var(--r2);display:none;
+  align-items:center;gap:10px;cursor:pointer;
+  transition:background .1s;
+}
+.enrich-col-opt:hover{background:rgba(200,240,96,.1);}
+.enrich-col-opt.visible{display:flex;}
+.enrich-col-opt.active{background:rgba(200,240,96,.15);border-color:rgba(200,240,96,.5);}
+.eco-check{width:16px;height:16px;border-radius:3px;border:1.5px solid rgba(200,240,96,.5);flex-shrink:0;display:flex;align-items:center;justify-content:center;background:transparent;transition:all .1s;font-size:10px;}
+.enrich-col-opt.active .eco-check{background:var(--accent);border-color:var(--accent);color:#0e0f11;}
+.eco-label{font-size:12px;color:var(--text);flex:1;}
+.eco-label span{color:var(--text3);font-size:11px;}
+/* MODALS */
+.modal-overlay,.link-modal,.addprop-modal,.tutorial-modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:1000;}
+.modal-overlay.open,.link-modal.open,.addprop-modal.open,.tutorial-modal.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:90vh;overflow-y:auto;}
+.modal h2{font-family:'Fraunces',serif;font-size:20px;margin-bottom:6px;}
+.modal p{font-size:12px;color:var(--text2);margin-bottom:14px;line-height:1.6;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;}
+.format-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.format-opt{padding:12px;border-radius:var(--r2);border:1px solid var(--border2);cursor:pointer;transition:all .15s;text-align:center;}
+.format-opt:hover{background:var(--surface2);}
+.format-opt.selected{border-color:var(--accent);background:rgba(200,240,96,.08);}
+.fmt-name{font-size:14px;font-weight:500;color:var(--text);}
+.fmt-desc{font-size:10px;color:var(--text3);margin-top:2px;}
+.link-row{display:flex;gap:8px;align-items:center;margin-bottom:10px;}
+.link-row label{font-size:11px;color:var(--text2);min-width:78px;}
+.link-row select,.link-row .input{flex:1;padding:7px 10px;border-radius:var(--r2);background:var(--bg);border:1px solid var(--border2);color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;}
+.sub-config{margin-top:8px;padding:12px;background:var(--bg);border-radius:var(--r2);border:1px solid var(--border);display:none;}
+.sub-config.visible{display:block;}
+.sub-label{font-size:10px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;}
+.rollup-ops{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.rop{padding:4px 10px;border-radius:3px;font-size:11px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);cursor:pointer;font-family:'DM Mono',monospace;transition:all .1s;}
+.rop.selected{background:rgba(208,96,240,.2);border-color:var(--accent4);color:var(--accent4);}
+/* TUTORIAL */
+.tutorial-modal .modal{width:600px;padding:0;}
+.tut-header{padding:20px 24px 14px;border-bottom:1px solid var(--border);}
+.tut-header h2{font-family:'Fraunces',serif;font-size:22px;margin-bottom:3px;}
+.tut-header p{font-size:12px;color:var(--text2);margin:0;}
+.tut-tabs{display:flex;border-bottom:1px solid var(--border);padding:0 24px;gap:0;overflow-x:auto;}
+.tut-tab{padding:10px 14px;font-size:12px;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;white-space:nowrap;}
+.tut-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tut-tab:hover:not(.active){color:var(--text2);}
+.tut-body{padding:20px 24px;min-height:260px;max-height:400px;overflow-y:auto;}
+.tut-sec{display:none;}
+.tut-sec.active{display:block;}
+.tut-h3{font-size:13px;color:var(--text);margin-bottom:8px;font-weight:500;}
+.tut-p{font-size:12px;color:var(--text2);line-height:1.7;margin-bottom:12px;}
+.tbadge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:11px;font-weight:500;margin:0 2px;}
+.tbadge.fk{background:rgba(125,200,255,.15);color:var(--accent2);}
+.tbadge.lookup{background:rgba(240,160,96,.15);color:var(--accent3);}
+.tbadge.rollup{background:rgba(208,96,240,.15);color:var(--accent4);}
+.tbox{background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:12px 14px;margin-bottom:12px;}
+.tbox-title{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:6px;}
+.tstep{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;}
+.tnum{width:20px;height:20px;border-radius:50%;background:var(--surface3);color:var(--text3);font-size:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.tstep p{font-size:12px;color:var(--text2);line-height:1.6;margin:0;}
+.tut-footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.tut-nav{display:flex;gap:8px;}
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--surface3);border:1px solid var(--border2);padding:10px 20px;border-radius:20px;font-size:12px;color:var(--text);z-index:9000;animation:tIn .2s ease;pointer-events:none;}
+@keyframes tIn{from{opacity:0;transform:translateX(-50%) translateY(8px);}}
+/* AUTO-MATCH */
+.am-schema{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;}
+.am-side{flex:1;}
+.am-side-label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:8px;font-weight:500;}
+.am-sel{width:100%;padding:7px 10px;border-radius:var(--r2);background:var(--bg);border:1px solid var(--border2);color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;}
+.am-arrow{font-size:22px;color:var(--accent);padding-top:38px;flex-shrink:0;}
+.am-options{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--bg);border-radius:var(--r2);border:1px solid var(--border);margin-bottom:12px;}
+.am-preview{background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:12px;font-size:12px;max-height:160px;overflow-y:auto;}
+.am-preview-row{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--border);}
+.am-preview-row:last-child{border-bottom:none;}
+.am-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.am-dot.hit{background:var(--accent);}
+.am-dot.miss{background:var(--danger);}
+.am-val{flex:1;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.am-match{color:var(--accent);font-size:11px;}
+.am-nomatch{color:var(--danger);font-size:11px;}
+.am-stats{font-size:11px;color:var(--text3);margin-top:8px;padding-top:8px;border-top:1px solid var(--border);}
+.am-stats strong{color:var(--accent);}
+.am-stats .miss-count{color:var(--danger);}
+/* ── SCAN DRAWER ── */
+.scan-drawer{position:fixed;top:52px;right:0;bottom:0;width:380px;background:var(--surface);border-left:1px solid var(--border2);z-index:400;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .25s cubic-bezier(.4,0,.2,1);box-shadow:-8px 0 32px rgba(0,0,0,.4);}
+.scan-drawer.open{transform:translateX(0);}
+.scan-drawer-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.scan-drawer-header h3{font-family:'Fraunces',serif;font-size:16px;flex:1;}
+.scan-close{font-size:14px;color:var(--text3);cursor:pointer;padding:4px 8px;border-radius:3px;transition:all .1s;}
+.scan-close:hover{color:var(--text);background:var(--surface3);}
+.scan-body{flex:1;overflow-y:auto;padding:12px;}
+.scan-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:8px;color:var(--text3);}
+.scan-empty .big{font-family:'Fraunces',serif;font-size:18px;color:var(--text2);font-style:italic;}
+.scan-running{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--text3);}
+.scan-spinner{width:28px;height:28px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.scan-summary{font-size:11px;color:var(--text3);padding:4px 0 12px;border-bottom:1px solid var(--border);margin-bottom:10px;}
+.scan-summary strong{color:var(--accent);}
+/* Proposal card */
+.prop-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:8px;transition:border-color .15s;}
+.prop-card:hover{border-color:var(--border2);}
+.prop-card-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.conf-badge{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:500;}
+.conf-badge.high{background:rgba(200,240,96,.15);color:var(--accent);}
+.conf-badge.med{background:rgba(125,200,255,.15);color:var(--accent2);}
+.conf-badge.low{background:rgba(255,255,255,.06);color:var(--text3);}
+.prop-card-cols{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.prop-col-box{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 10px;}
+.pcb-entity{font-size:10px;color:var(--text3);margin-bottom:2px;}
+.pcb-prop{font-size:12px;color:var(--text);font-weight:500;}
+.pcb-samples{font-size:10px;color:var(--text2);margin-top:4px;font-style:italic;}
+.prop-arrow{color:var(--accent2);font-size:16px;flex-shrink:0;}
+.prop-card-footer{display:flex;gap:6px;justify-content:flex-end;}
+.scan-match-count{font-size:10px;color:var(--text3);flex:1;align-self:center;}
+/* Passive suggestion chip */
+.suggest-chip{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--accent2);border-radius:var(--r);padding:12px 14px;width:320px;box-shadow:0 4px 24px rgba(0,0,0,.5);z-index:500;display:none;animation:slideInR .25s ease;}
+.suggest-chip.show{display:block;}
+@keyframes slideInR{from{opacity:0;transform:translateX(16px);}}
+.sc-header{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.sc-icon{font-size:14px;}
+.sc-title{font-size:12px;color:var(--text);flex:1;font-weight:500;}
+.sc-dismiss{font-size:12px;color:var(--text3);cursor:pointer;padding:2px 5px;border-radius:3px;}
+.sc-dismiss:hover{color:var(--text);background:var(--surface3);}
+.sc-body{font-size:11px;color:var(--text2);line-height:1.6;margin-bottom:10px;}
+.sc-body em{color:var(--text);font-style:normal;font-weight:500;}
+.sc-actions{display:flex;gap:6px;justify-content:flex-end;}
+.sc-btn{padding:5px 12px;border-radius:var(--r2);font-size:11px;font-family:'DM Mono',monospace;cursor:pointer;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);transition:all .1s;}
+.sc-btn:hover{background:var(--surface3);color:var(--text);}
+.sc-btn.primary{background:var(--accent);color:#0e0f11;border-color:var(--accent);font-weight:500;}
+.sc-btn.primary:hover{background:#d9ff70;}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Entity<span>Forge</span></div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchSpace('model')">⬡ Modèle</button>
+    <button class="tab" onclick="switchSpace('data')">⊞ Données</button>
+  </div>
+  <div class="header-actions">
+    <button class="btn" id="undoBtn" onclick="undo()" disabled title="Ctrl+Z">↩ Annuler</button>
+    <button class="btn" onclick="openScan()" title="Détecter les correspondances entre tables">🔍 Scanner</button>
+    <button class="btn" onclick="openTutorial()">? Guide</button>
+    <button class="btn primary" onclick="openExport()">↓ Exporter .zip</button>
+  </div>
+</header>
+
+<!-- SCAN DRAWER -->
+<div class="scan-drawer" id="scanDrawer">
+  <div class="scan-drawer-header">
+    <h3>Scan de correspondances</h3>
+    <button class="btn" onclick="runScan()" style="font-size:11px;padding:5px 10px">↻ Relancer</button>
+    <span class="scan-close" onclick="closeScan()">✕</span>
+  </div>
+  <div class="scan-body" id="scanBody">
+    <div class="scan-empty"><div class="big">Prêt</div><div>Lance un scan pour détecter les colonnes similaires entre tes tables.</div></div>
+  </div>
+</div>
+
+<!-- PASSIVE SUGGEST CHIP -->
+<div class="suggest-chip" id="suggestChip">
+  <div class="sc-header">
+    <span class="sc-icon">💡</span>
+    <span class="sc-title">Correspondance détectée</span>
+    <span class="sc-dismiss" onclick="dismissSuggest()">✕</span>
+  </div>
+  <div class="sc-body" id="suggestBody"></div>
+  <div class="sc-actions">
+    <button class="sc-btn" onclick="dismissSuggest()">Ignorer</button>
+    <button class="sc-btn" onclick="dismissSuggest(true)">Me le rappeler plus tard</button>
+    <button class="sc-btn primary" onclick="acceptSuggest()">Relier →</button>
+  </div>
+</div>
+<main>
+  <div id="space-model">
+    <div class="model-canvas" id="canvas">
+      <canvas class="grid-bg" id="gridCanvas"></canvas>
+      <div class="canvas-inner" id="canvasInner">
+        <svg id="connections-svg"></svg>
+      </div>
+      <div class="zoom-controls">
+        <button class="zoom-btn" onclick="zoomStep(0.15)">+</button>
+        <div class="zoom-label" id="zoomLabel">100%</div>
+        <button class="zoom-btn" onclick="zoomStep(-0.15)">−</button>
+        <button class="zoom-btn" onclick="zoomReset()" title="Recentrer" style="font-size:11px">⊙</button>
+      </div>
+      <div class="link-hint" id="linkHint" style="display:none">
+        <strong id="linkHintSrc"></strong>
+        <span>→ clique sur une propriété cible</span>
+        <span class="link-hint-cancel" onclick="cancelLinking()">✕ Annuler</span>
+      </div>
+    </div>
+    <div class="model-panel">
+      <div class="panel-section">
+        <div class="panel-label">Nouvelle entité</div>
+        <div class="add-entity-area">
+          <input class="input" id="newEntityName" placeholder="Nom de l'entité…" onkeydown="if(event.key==='Enter')addEntity()">
+          <div class="color-row" id="colorRow"></div>
+          <div class="count-row">
+            <label>Nb. estimé</label>
+            <input class="input count-input" id="newEntityCount" type="number" min="1" placeholder="50">
+          </div>
+          <button class="btn primary" onclick="addEntity()">+ Ajouter</button>
+        </div>
+      </div>
+      <div class="panel-section" style="padding:10px 0 0">
+        <div class="panel-label" style="padding:0 16px 8px">Entités</div>
+        <div class="entity-list" id="entityList"></div>
+      </div>
+    </div>
+  </div>
+  <div id="space-data">
+    <div class="data-sidebar">
+      <div class="data-sidebar-header">Entités</div>
+      <div class="data-entity-list" id="dataEntityList"></div>
+    </div>
+    <div class="data-main" id="dataMain">
+      <div class="empty-data"><div class="big">Aucune entité</div><div>Crée d'abord des entités dans l'espace Modèle</div></div>
+    </div>
+  </div>
+</main>
+
+<!-- CONTEXT MENU (right-click on linked prop) -->
+<div class="ctx-menu" id="ctxMenu" style="display:none">
+  <div class="ctx-item" id="ctxEdit" onclick="ctxEditLink()">✎ Modifier la liaison…</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item danger" id="ctxDel" onclick="ctxDelLink()">✕ Supprimer la liaison</div>
+</div>
+
+<!-- ENRICHIR PANEL -->
+<div class="enrich-panel" id="enrichPanel">
+  <div class="enrich-header">
+    <div>
+      <div class="enrich-key-label">Enrichir à partir de</div>
+      <div class="enrich-key-value" id="enrichKeyVal">—</div>
+    </div>
+    <div class="enrich-close" onclick="closeEnrich()">✕</div>
+  </div>
+  <div class="enrich-subtitle" id="enrichSubtitle"></div>
+  <div class="enrich-body" id="enrichBody"></div>
+  <div class="enrich-col-opt" id="enrichColOpt" onclick="toggleEnrichColOpt()">
+    <div class="eco-check" id="enrichColCheck"></div>
+    <div class="eco-label">Appliquer à toute la colonne <span id="enrichColCount"></span></div>
+  </div>
+  <div class="enrich-footer">
+    <button class="enrich-btn" onclick="closeEnrich()">Fermer</button>
+    <button class="enrich-btn primary" id="enrichApplyBtn" onclick="applyEnrich()" disabled>Ajouter les infos sélectionnées</button>
+  </div>
+</div>
+
+<!-- EXPORT -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal" style="width:400px">
+    <h2>Exporter le package</h2>
+    <p>Un fichier par entité, avec toutes les données saisies. Valeurs Lookup et Rollup résolues.</p>
+    <div class="format-grid">
+      <div class="format-opt selected" data-fmt="csv" onclick="this.classList.toggle('selected')"><div class="fmt-name">.csv</div><div class="fmt-desc">Universel, léger</div></div>
+      <div class="format-opt" data-fmt="json" onclick="this.classList.toggle('selected')"><div class="fmt-name">.json</div><div class="fmt-desc">Structuré + schéma</div></div>
+      <div class="format-opt" data-fmt="tsv" onclick="this.classList.toggle('selected')"><div class="fmt-name">.tsv</div><div class="fmt-desc">Tab-separated</div></div>
+      <div class="format-opt" data-fmt="md" onclick="this.classList.toggle('selected')"><div class="fmt-name">.md</div><div class="fmt-desc">Markdown table</div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeM('exportModal')">Annuler</button>
+      <button class="btn primary" onclick="doExport()">↓ Générer</button>
+    </div>
+  </div>
+</div>
+
+<!-- LINK -->
+<div class="link-modal" id="linkModal">
+  <div class="modal" style="width:480px">
+    <h2 id="lkModalTitle">Lier une propriété</h2>
+    <p>Connecte cette propriété à une autre entité via FK, Lookup ou Rollup.</p>
+    <div class="link-row"><label>Type</label>
+      <select id="lkType" onchange="onLkType()">
+        <option value="ref">FK — Référence</option>
+        <option value="lookup">Lookup — Afficher valeur</option>
+        <option value="rollup">Rollup — Calcul agrégé</option>
+      </select>
+    </div>
+    <div class="link-row"><label>Entité cible</label><select id="lkEntity" onchange="refreshLkProps()"></select></div>
+    <div class="link-row" id="lkPropRow"><label>Prop. cible</label><select id="lkProp"></select></div>
+    <div class="sub-config" id="lkLookupCfg">
+      <div class="sub-label">Propriété à afficher</div>
+      <div class="link-row" style="margin:0 0 8px"><label>Afficher</label><select id="lkDisplayProp"></select></div>
+      <div style="font-size:10px;color:var(--text3);margin-bottom:6px">FK dans cette entité → cible :</div>
+      <div class="link-row" style="margin:0"><label>Via FK</label><select id="lkViaFK"></select></div>
+    </div>
+    <div class="sub-config" id="lkRollupCfg">
+      <div class="sub-label">Opération</div>
+      <div class="rollup-ops">
+        <button class="rop selected" data-op="COUNT" onclick="selRop(this)">COUNT</button>
+        <button class="rop" data-op="SUM" onclick="selRop(this)">SUM</button>
+        <button class="rop" data-op="AVG" onclick="selRop(this)">AVG</button>
+        <button class="rop" data-op="MIN" onclick="selRop(this)">MIN</button>
+        <button class="rop" data-op="MAX" onclick="selRop(this)">MAX</button>
+      </div>
+      <div style="font-size:10px;color:var(--text3);margin-bottom:6px">Champ à agréger (ignoré pour COUNT) :</div>
+      <div class="link-row" style="margin:0 0 8px"><label>Champ</label><select id="lkRollupField"></select></div>
+      <div style="font-size:10px;color:var(--text3);margin-bottom:6px">FK dans la table cible → cette entité :</div>
+      <div class="link-row" style="margin:0"><label>Via FK</label><select id="lkRollupViaFK"></select></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeM('linkModal')">Annuler</button>
+      <button class="btn danger-btn" id="lkRemoveBtn" onclick="removeLink()" style="display:none">Supprimer</button>
+      <button class="btn primary" id="lkSaveBtn" onclick="saveLink()">Lier</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD PROP (data space) -->
+<div class="addprop-modal" id="addPropModal">
+  <div class="modal" style="width:340px">
+    <h2>Ajouter une colonne</h2>
+    <p>Nouvelle propriété visible dans le Modèle et les Données.</p>
+    <div class="link-row"><label>Nom</label><input class="input" id="apName" placeholder="Nom…" onkeydown="if(event.key==='Enter')doAddProp()"></div>
+    <div class="link-row"><label>Type</label>
+      <select id="apType" style="flex:1;padding:7px 10px;border-radius:var(--r2);background:var(--bg);border:1px solid var(--border2);color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;">
+        <option>text</option><option>number</option><option>date</option><option>boolean</option><option>email</option><option>url</option><option>select</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeM('addPropModal')">Annuler</button>
+      <button class="btn primary" onclick="doAddProp()">Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<!-- AUTO-MATCH -->
+<div class="addprop-modal" id="amModal">
+  <div class="modal" style="width:500px">
+    <h2>⚡ Auto-match</h2>
+    <p>Remplis automatiquement une colonne FK en cherchant les correspondances exactes entre deux colonnes de texte. Équivalent du RECHERCHEV d'Excel.</p>
+    <div class="am-schema">
+      <div class="am-side">
+        <div class="am-side-label">TABLE SOURCE <span id="amSrcName" style="color:var(--text)"></span></div>
+        <div style="font-size:10px;color:var(--text3);margin-bottom:6px">Colonne FK à remplir :</div>
+        <select id="amFKCol" class="am-sel" onchange="refreshAmSourceCol()"></select>
+        <div style="font-size:10px;color:var(--text3);margin:10px 0 6px">Valeur de recherche dans cette table :</div>
+        <select id="amSrcCol" class="am-sel"></select>
+      </div>
+      <div class="am-arrow">⇢</div>
+      <div class="am-side">
+        <div class="am-side-label">TABLE CIBLE <span id="amTgtName" style="color:var(--text)"></span></div>
+        <div style="font-size:10px;color:var(--text3);margin-bottom:6px">Colonne de référence :</div>
+        <select id="amTgtCol" class="am-sel"></select>
+      </div>
+    </div>
+    <div class="am-options">
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);cursor:pointer">
+        <input type="checkbox" id="amCaseInsensitive" style="accent-color:var(--accent)">
+        Ignorer la casse (A = a)
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);cursor:pointer">
+        <input type="checkbox" id="amTrimSpaces" checked style="accent-color:var(--accent)">
+        Ignorer les espaces en début/fin
+      </label>
+    </div>
+    <div id="amPreview" class="am-preview" style="display:none"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeM('amModal')">Annuler</button>
+      <button class="btn" onclick="previewAutoMatch()">Aperçu</button>
+      <button class="btn primary" onclick="doAutoMatch()">⚡ Appliquer</button>
+    </div>
+  </div>
+</div>
+
+<!-- TUTORIAL -->
+<div class="tutorial-modal" id="tutorialModal">
+  <div class="modal">
+    <div class="tut-header">
+      <h2>Guide EntityForge</h2>
+      <p>Modélisation, liaisons, remplissage et export — tout est ici.</p>
+    </div>
+    <div class="tut-tabs">
+      <div class="tut-tab active" onclick="tutGo(0)">Concept</div>
+      <div class="tut-tab" onclick="tutGo(1)">Espace Modèle</div>
+      <div class="tut-tab" onclick="tutGo(2)">FK</div>
+      <div class="tut-tab" onclick="tutGo(3)">Lookup</div>
+      <div class="tut-tab" onclick="tutGo(4)">Rollup</div>
+      <div class="tut-tab" onclick="tutGo(5)">Export & Undo</div>
+    </div>
+    <div class="tut-body">
+      <div class="tut-sec active">
+        <div class="tut-h3">L'idée centrale</div>
+        <div class="tut-p">EntityForge inverse la logique des tableurs. Normalement tu remplis un tableau vide — ce qui crée une pression immédiate. Ici, tu <strong>définis d'abord la structure</strong> de tes données, puis tu remplis quand tu veux.</div>
+        <div class="tbox"><div class="tbox-title">Entité = trame</div><div class="tut-p" style="margin:0">Un bloc avec un nom et des propriétés. Chaque propriété = une colonne future. Exemple : entité <em>Client</em> avec Nom, Email, Téléphone → tableau à 3 colonnes, prêt à remplir.</div></div>
+        <div class="tut-h3">Les deux espaces</div>
+        <div class="tut-p"><strong>⬡ Modèle</strong> — structure : crée des entités, des propriétés, des liaisons entre entités. C'est le schéma.</div>
+        <div class="tut-p"><strong>⊞ Données</strong> — saisie : remplis les tables ligne par ligne. Les colonnes liées (FK, Lookup, Rollup) se comportent intelligemment.</div>
+      </div>
+      <div class="tut-sec">
+        <div class="tut-h3">Créer une entité</div>
+        <div class="tstep"><div class="tnum">1</div><p>Panneau droit : saisis un nom, choisis une couleur, indique le nombre estimé de lignes (modifiable plus tard).</p></div>
+        <div class="tstep"><div class="tnum">2</div><p>Clique "+ Ajouter". Une carte apparaît sur le canvas. Déplace-la en glissant depuis l'en-tête coloré.</p></div>
+        <div class="tstep"><div class="tnum">3</div><p>Renomme les propriétés en cliquant dessus. Change leur type via le menu déroulant (text, number, date…).</p></div>
+        <div class="tstep"><div class="tnum">4</div><p>Clique "+ propriété" pour ajouter des colonnes. Survole une propriété pour faire apparaître le ✕ de suppression.</p></div>
+        <div class="tut-h3">Navigation canvas</div>
+        <div class="tut-p"><strong>Pan</strong> : clic droit maintenu + glisser sur le fond, ou bouton du milieu.<br><strong>Zoom</strong> : molette de la souris, ou boutons +/− en bas à gauche.<br><strong>⊙</strong> : recentre la vue à 100%.<br><strong>Clic sur une entité</strong> dans le panneau droit : centre la vue sur sa carte.</p></div>
+      </div>
+      <div class="tut-sec">
+        <div class="tut-h3"><span class="tbadge fk">FK</span> Foreign Key — Référence</div>
+        <div class="tut-p">Une FK dit : <em>"cette cellule pointe vers un enregistrement d'une autre table"</em>. C'est la liaison de base, le prérequis pour les Lookup et Rollup.</div>
+        <div class="tbox"><div class="tbox-title">Exemple</div><div class="tut-p" style="margin:0">Table <strong>Commandes</strong>, propriété <em>Client</em> → FK vers <strong>Clients</strong>.<br>Dans l'espace Données : la cellule devient un menu déroulant listant tous tes clients. Tu sélectionnes, c'est lié.</div></div>
+        <div class="tut-h3">Comment créer</div>
+        <div class="tstep"><div class="tnum">1</div><p>Sur la carte source (Commandes), clique ⇌ à droite de la propriété à lier.</p></div>
+        <div class="tstep"><div class="tnum">2</div><p>Type = <strong>FK — Référence</strong>. Sélectionne l'entité cible (Clients). Clique Lier.</p></div>
+        <div class="tstep"><div class="tnum">3</div><p>Une courbe <span style="color:var(--accent2)">bleue</span> apparaît entre les cartes.</p></div>
+        <div class="tut-p" style="color:var(--text3);font-size:11px">💡 Commence toujours par créer une FK avant d'ajouter un Lookup ou un Rollup.</div>
+      </div>
+      <div class="tut-sec">
+        <div class="tut-h3"><span class="tbadge lookup">LOOKUP</span> Lookup — Valeur automatique</div>
+        <div class="tut-p">Un Lookup ramène automatiquement la valeur d'une propriété de la table liée. La colonne se remplit toute seule dès qu'une FK est sélectionnée. Elle est en lecture seule.</div>
+        <div class="tbox"><div class="tbox-title">Exemple</div><div class="tut-p" style="margin:0">Table <strong>Commandes</strong>, propriété <em>Email client</em> → Lookup vers la propriété <em>Email</em> de <strong>Clients</strong>, via la FK <em>Client</em>.<br>Choisis "Alice" → l'email s'affiche automatiquement en <span style="color:var(--accent3)">orange italique</span>.</div></div>
+        <div class="tut-h3">Comment créer</div>
+        <div class="tstep"><div class="tnum">1</div><p>Il faut d'abord une <span class="tbadge fk" style="font-size:10px">FK</span> dans cette table vers l'entité cible.</p></div>
+        <div class="tstep"><div class="tnum">2</div><p>Clique ⇌ sur la propriété. Type = <strong>Lookup</strong>. Entité cible, propriété à afficher, et FK de liaison.</p></div>
+        <div class="tstep"><div class="tnum">3</div><p>La courbe devient <span style="color:var(--accent3)">orange</span>. Dans l'espace Données, la cellule se calcule seule.</p></div>
+      </div>
+      <div class="tut-sec">
+        <div class="tut-h3"><span class="tbadge rollup">ROLLUP</span> Rollup — Agrégation</div>
+        <div class="tut-p">Un Rollup calcule une valeur agrégée à partir des lignes de la table liée qui pointent vers cet enregistrement. Comptage, somme, moyenne, min ou max.</div>
+        <div class="tbox"><div class="tbox-title">Exemple</div><div class="tut-p" style="margin:0">Table <strong>Clients</strong>, propriété <em>Nb commandes</em> → Rollup COUNT sur <strong>Commandes</strong>, via la FK <em>Client</em> dans Commandes.<br>Pour Alice : affiche automatiquement "3" si elle a 3 commandes.</div></div>
+        <div class="tut-h3">Comment créer</div>
+        <div class="tstep"><div class="tnum">1</div><p>La table cible (Commandes) doit avoir une <span class="tbadge fk" style="font-size:10px">FK</span> pointant vers cette table (Clients).</p></div>
+        <div class="tstep"><div class="tnum">2</div><p>Clique ⇌ sur la propriété dans Clients. Type = <strong>Rollup</strong>. Entité cible, opération, champ (pour SUM/AVG/MIN/MAX), FK dans la cible.</p></div>
+        <div class="tstep"><div class="tnum">3</div><p>La courbe devient <span style="color:var(--accent4)">violette</span>. La cellule se calcule en temps réel.</p></div>
+        <div class="tut-p" style="color:var(--text3);font-size:11px">💡 COUNT ne nécessite pas de champ numérique — il compte juste les lignes correspondantes.</div>
+      </div>
+      <div class="tut-sec">
+        <div class="tut-h3">Exporter</div>
+        <div class="tut-p">Clique <strong>↓ Exporter .zip</strong>. Choisis un ou plusieurs formats. Tu obtiens un .zip avec un fichier par entité — valeurs Lookup et Rollup résolues, pas d'index internes.</div>
+        <div class="tbox"><div class="tbox-title">Formats</div><div class="tut-p" style="margin:0"><strong>.csv</strong> — Excel, Google Sheets, tout outil<br><strong>.json</strong> — Structuré + schéma complet, idéal API<br><strong>.tsv</strong> — Variante du CSV, tab-separated<br><strong>.md</strong> — Markdown table, pour la doc</div></div>
+        <div class="tut-h3">Annuler (Undo)</div>
+        <div class="tut-p">Le bouton <strong>↩ Annuler</strong> dans le header (ou <strong>Ctrl+Z</strong>) annule la dernière action structurelle : ajout/suppression d'entité, de propriété, création de liaison, déplacement de carte. L'historique conserve les 30 dernières actions.</div>
+        <div class="tut-h3">Depuis l'espace Données</div>
+        <div class="tut-p">Toolbar de chaque table : <strong>+ colonne</strong> ajoute une propriété sans quitter la vue données · <strong>+ ligne</strong> ajoute une ligne · <strong>Supprimer</strong> supprime toute la table (avec confirmation).</div>
+      </div>
+    </div>
+    <div class="tut-footer">
+      <div style="font-size:11px;color:var(--text3)" id="tutPg">1 / 6</div>
+      <div class="tut-nav">
+        <button class="btn" id="tutPrev" onclick="tutStep(-1)" disabled>← Préc.</button>
+        <button class="btn primary" id="tutNext" onclick="tutStep(1)">Suiv. →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+const COLS=['#c8f060','#7dc8ff','#f0a060','#d060f0','#60f0c8','#f06080','#f0e060','#60a0f0'];
+let entities=[], selColor=COLS[0], curDE=null, lkCtx=null, apCtx=null;
+let dragSt=null, zoom=1, panX=0, panY=0, isPan=false, panSt={};
+let hist=[], tutIdx=0;
+let linkMode=null; // {eid, pid} — linking mode state
+let ctxCtx=null;  // {eid, pid} — context menu target
+
+// ═══════════════════════════════════════
+// UNDO
+// ═══════════════════════════════════════
+function snap(){
+  hist.push(JSON.stringify({e:entities.map(e=>({...e,props:e.props.map(p=>({...p})),rows:e.rows.map(r=>[...r])})),cp:{...cardPos}}));
+  if(hist.length>30) hist.shift();
+  document.getElementById('undoBtn').disabled=hist.length<2;
+}
+let cardPos={};
+function undo(){
+  if(hist.length<2) return;
+  hist.pop();
+  const s=JSON.parse(hist[hist.length-1]);
+  entities=s.e; cardPos=s.cp;
+  if(curDE&&!entities.find(e=>e.id===curDE)) curDE=entities[0]?.id||null;
+  renderAll(); if(curDE) renderDT(curDE);
+  document.getElementById('undoBtn').disabled=hist.length<2;
+  toast('Action annulée');
+}
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+function init(){
+  renderColorRow(); setupCanvas(); drawGrid(); renderAll(); snap();
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo();}
+    if(e.key==='Escape'){cancelLinking();closeCtxMenu();}
+  });
+  document.addEventListener('click',()=>closeCtxMenu());
+}
+function renderColorRow(){
+  document.getElementById('colorRow').innerHTML=COLS.map(c=>`<div class="color-dot${c===selColor?' selected':''}" style="background:${c}" onclick="selC('${c}')"></div>`).join('');
+}
+function selC(c){selColor=c;renderColorRow();}
+
+// ═══════════════════════════════════════
+// ZOOM / PAN
+// ═══════════════════════════════════════
+function applyT(){
+  document.getElementById('canvasInner').style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`;
+  document.getElementById('zoomLabel').textContent=Math.round(zoom*100)+'%';
+  drawGrid();
+}
+function zoomStep(d){zoom=Math.min(2.5,Math.max(0.2,zoom+d));applyT();}
+function zoomReset(){zoom=1;panX=0;panY=0;applyT();}
+function drawGrid(){
+  const cv=document.getElementById('gridCanvas'),p=cv.parentElement;
+  cv.width=p.offsetWidth; cv.height=p.offsetHeight;
+  const ctx=cv.getContext('2d'), sz=28*zoom;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const ox=((panX%sz)+sz)%sz, oy=((panY%sz)+sz)%sz;
+  ctx.fillStyle='rgba(46,49,56,0.9)';
+  for(let x=ox;x<cv.width;x+=sz) for(let y=oy;y<cv.height;y+=sz) ctx.fillRect(x-1,y-1,2,2);
+}
+function setupCanvas(){
+  const cv=document.getElementById('canvas');
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+    const d=e.deltaY<0?0.1:-0.1, nz=Math.min(2.5,Math.max(0.2,zoom+d));
+    panX=mx-(mx-panX)*(nz/zoom); panY=my-(my-panY)*(nz/zoom); zoom=nz; applyT();
+  },{passive:false});
+  cv.addEventListener('mousedown',e=>{
+    if(e.button===1||e.button===2){e.preventDefault();isPan=true;panSt={x:e.clientX,y:e.clientY,px:panX,py:panY};cv.style.cursor='grabbing';}
+  });
+  window.addEventListener('mousemove',e=>{if(!isPan) return;panX=panSt.px+(e.clientX-panSt.x);panY=panSt.py+(e.clientY-panSt.y);applyT();});
+  window.addEventListener('mouseup',e=>{if(e.button===1||e.button===2){isPan=false;document.getElementById('canvas').style.cursor='';}});
+  cv.addEventListener('contextmenu',e=>{
+    // Allow right-click on prop-link-btn (handled separately), block everywhere else
+    if(!e.target.classList.contains('prop-link-btn')) e.preventDefault();
+  });
+  window.addEventListener('resize',drawGrid);
+}
+
+// ═══════════════════════════════════════
+// ENTITY CRUD
+// ═══════════════════════════════════════
+function uid(){return Math.random().toString(36).slice(2,9);}
+function addEntity(){
+  snap();
+  const name=document.getElementById('newEntityName').value.trim()||'Entité';
+  const count=parseInt(document.getElementById('newEntityCount').value)||50;
+  const id=uid();
+  entities.push({id,name,color:selColor,count,props:[{id:uid(),name:'Nom',type:'text'},{id:uid(),name:'Description',type:'text'}],rows:Array.from({length:count},()=>[])});
+  const n=Object.keys(cardPos).length;
+  cardPos[id]={x:40+(n%3)*290,y:40+Math.floor(n/3)*280};
+  document.getElementById('newEntityName').value='';document.getElementById('newEntityCount').value='';
+  renderAll(); snap(); toast(`Entité «\u00a0${name}\u00a0» créée`);
+}
+function deleteEntity(id){
+  snap();
+  entities=entities.filter(e=>e.id!==id); delete cardPos[id];
+  entities.forEach(e=>e.props.forEach(p=>{if(p.link?.entityId===id) delete p.link;}));
+  if(curDE===id){curDE=entities[0]?.id||null;}
+  renderAll(); if(curDE) renderDT(curDE); snap(); toast('Entité supprimée');
+}
+function upEntityName(id,v){const e=entities.find(e=>e.id===id);if(e){e.name=v;renderEntityList();renderDS();}}
+
+// PROPS
+function addProp(eid){
+  snap();
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  e.props.push({id:uid(),name:'Propriété',type:'text'});e.rows.forEach(r=>r.push(''));
+  renderCard(eid);if(curDE===eid) renderDT(eid); snap();
+}
+function delProp(eid,pid){
+  snap();
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  const pi=e.props.findIndex(p=>p.id===pid);if(pi===-1) return;
+  e.props.splice(pi,1);e.rows.forEach(r=>r.splice(pi,1));
+  renderCard(eid);if(curDE===eid) renderDT(eid); snap();
+}
+function upPropName(eid,pid,v){const e=entities.find(e=>e.id===eid);const p=e?.props.find(p=>p.id===pid);if(p){p.name=v;if(curDE===eid) renderDT(eid);}}
+function upPropType(eid,pid,v){const e=entities.find(e=>e.id===eid);const p=e?.props.find(p=>p.id===pid);if(p) p.type=v;}
+
+// ADD PROP from data space
+function openAP(eid){apCtx=eid;document.getElementById('apName').value='';document.getElementById('apType').value='text';document.getElementById('addPropModal').classList.add('open');setTimeout(()=>document.getElementById('apName').focus(),50);}
+function doAddProp(){
+  if(!apCtx) return;
+  const name=document.getElementById('apName').value.trim()||'Propriété';
+  const type=document.getElementById('apType').value;
+  snap();
+  const e=entities.find(e=>e.id===apCtx);
+  if(e){e.props.push({id:uid(),name,type});e.rows.forEach(r=>r.push(''));renderCard(apCtx);renderDT(apCtx);renderDS();}
+  closeM('addPropModal'); snap(); toast(`Colonne «\u00a0${name}\u00a0» ajoutée`);
+}
+
+// ═══════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════
+function renderAll(){renderCards();renderConn();renderEntityList();renderDS();}
+function lbdg(lt){
+  if(lt==='ref') return `<span style="font-size:9px;padding:1px 4px;border-radius:2px;background:rgba(125,200,255,.15);color:var(--accent2)">FK</span>`;
+  if(lt==='lookup') return `<span style="font-size:9px;padding:1px 4px;border-radius:2px;background:rgba(240,160,96,.15);color:var(--accent3)">LOOKUP</span>`;
+  if(lt==='rollup') return `<span style="font-size:9px;padding:1px 4px;border-radius:2px;background:rgba(208,96,240,.15);color:var(--accent4)">ROLLUP</span>`;
+  return '';
+}
+function renderCards(){
+  const inn=document.getElementById('canvasInner');
+  inn.querySelectorAll('.entity-card').forEach(el=>el.remove());
+  entities.forEach(e=>{
+    const pos=cardPos[e.id]||{x:40,y:40};
+    const card=document.createElement('div');card.className='entity-card';card.id='card-'+e.id;
+    card.style.left=pos.x+'px';card.style.top=pos.y+'px';card.innerHTML=cardHTML(e);
+    inn.appendChild(card);setupDrag(card,e.id);
+  });
+}
+function cardHTML(e){
+  return `<div class="card-header"><div class="entity-dot" style="background:${e.color}"></div>
+    <input class="card-title" value="${X(e.name)}" onchange="upEntityName('${e.id}',this.value)" onclick="this.select()">
+    <div class="card-count-badge" onclick="promptCount('${e.id}')">${e.count}</div>
+    <div class="card-del" onclick="deleteEntity('${e.id}')">✕</div></div>
+  <div class="card-props">${e.props.map(p=>{
+    const lk=p.link,ln=lk?entities.find(en=>en.id===lk.entityId):null;
+    const isLinkSrc=linkMode&&linkMode.eid===e.id&&linkMode.pid===p.id;
+    const rowCls=isLinkSrc?' link-source-prop':'';
+    return `<div class="prop-row${rowCls}" data-eid="${e.id}" data-pid="${p.id}" onclick="propRowClick(event,'${e.id}','${p.id}')">
+      <input class="prop-name" value="${X(p.name)}" onchange="upPropName('${e.id}','${p.id}',this.value)" onclick="this.select();event.stopPropagation()">
+      <select class="prop-type" onchange="upPropType('${e.id}','${p.id}',this.value)" onclick="event.stopPropagation()">
+        ${['text','number','date','boolean','email','url','select'].map(t=>`<option${p.type===t?' selected':''}>${t}</option>`).join('')}
+      </select>
+      ${ln?lbdg(lk.linkType)+'<span class="prop-link-tag">→'+X(ln.name)+'</span>':''}
+      <span class="prop-link-btn${lk?' linked':''}"
+        onclick="linkBtnClick(event,'${e.id}','${p.id}')"
+        oncontextmenu="linkBtnRightClick(event,'${e.id}','${p.id}')"
+        title="${lk?'Clic gauche: modifier · Clic droit: options':'Clic: lier cette propriété'}">⇌</span>
+      <span class="prop-del" onclick="event.stopPropagation();delProp('${e.id}','${p.id}')">✕</span></div>`;
+  }).join('')}</div>
+  <div class="card-footer"><div class="add-prop-btn" onclick="addProp('${e.id}')">+ propriété</div></div>`;
+}
+function renderCard(eid){const e=entities.find(e=>e.id===eid);const c=document.getElementById('card-'+eid);if(!e||!c) return;c.innerHTML=cardHTML(e);setupDrag(c,eid);renderConn();}
+
+// ═══════════════════════════════════════
+// LINKING MODE — click-to-connect
+// ═══════════════════════════════════════
+function enterLinkMode(eid, pid){
+  linkMode={eid,pid};
+  document.body.classList.add('linking-mode');
+  // Highlight source card
+  document.querySelectorAll('.entity-card').forEach(c=>{
+    c.classList.toggle('link-source', c.id==='card-'+eid);
+  });
+  // Show hint bar
+  const e=entities.find(e=>e.id===eid);
+  const p=e?.props.find(p=>p.id===pid);
+  document.getElementById('linkHintSrc').textContent=`${e?.name} · ${p?.name}`;
+  document.getElementById('linkHint').style.display='flex';
+  renderCards(); // re-render to highlight source prop row
+}
+
+function cancelLinking(){
+  linkMode=null;
+  document.body.classList.remove('linking-mode');
+  document.getElementById('linkHint').style.display='none';
+  renderCards();
+}
+
+function linkBtnClick(event, eid, pid){
+  event.stopPropagation();
+
+  // If already in link mode with a different prop → complete the link
+  if(linkMode && !(linkMode.eid===eid && linkMode.pid===pid)){
+    completeLinkTo(eid, pid);
+    return;
+  }
+  // If clicking the same prop that's already source → cancel
+  if(linkMode && linkMode.eid===eid && linkMode.pid===pid){
+    cancelLinking();
+    return;
+  }
+  // If prop already has a link and we're not in link mode → open advanced modal
+  const e=entities.find(e=>e.id===eid);
+  const p=e?.props.find(p=>p.id===pid);
+  if(p?.link && !linkMode){
+    openLM(eid, pid);
+    return;
+  }
+  // Enter link mode
+  enterLinkMode(eid, pid);
+}
+
+function propRowClick(event, eid, pid){
+  if(!linkMode) return; // only active in linking mode
+  if(linkMode.eid===eid && linkMode.pid===pid) return; // ignore click on self
+  event.stopPropagation();
+  completeLinkTo(eid, pid);
+}
+
+function completeLinkTo(targetEid, targetPid){
+  if(!linkMode) return;
+  const {eid: srcEid, pid: srcPid} = linkMode;
+
+  // Same entity → cancel with message
+  if(srcEid === targetEid){
+    toast('Une propriété ne peut pas pointer vers sa propre entité');
+    cancelLinking();
+    return;
+  }
+
+  snap();
+  const srcE=entities.find(e=>e.id===srcEid);
+  const srcP=srcE?.props.find(p=>p.id===srcPid);
+  if(!srcP) { cancelLinking(); return; }
+
+  // Create FK link
+  srcP.link={entityId:targetEid, propId:targetPid, linkType:'ref'};
+
+  cancelLinking(); // exits mode, re-renders cards
+  renderConn();
+  if(curDE===srcEid) renderDT(srcEid);
+  snap();
+
+  const tgtE=entities.find(e=>e.id===targetEid);
+  const tgtP=tgtE?.props.find(p=>p.id===targetPid);
+  toast(`FK créée : ${srcE.name} · ${srcP.name} → ${tgtE?.name} · ${tgtP?.name}`);
+}
+
+// Right-click on ⇌ button → context menu for existing links
+function linkBtnRightClick(event, eid, pid){
+  event.preventDefault();
+  event.stopPropagation();
+  const e=entities.find(e=>e.id===eid);
+  const p=e?.props.find(p=>p.id===pid);
+  if(!p) return;
+  if(!p.link){
+    // No existing link — just enter link mode normally
+    linkBtnClick(event, eid, pid);
+    return;
+  }
+  ctxCtx={eid, pid};
+  const menu=document.getElementById('ctxMenu');
+  menu.style.display='block';
+  menu.style.left=event.clientX+'px';
+  menu.style.top=event.clientY+'px';
+  // Keep inside viewport
+  requestAnimationFrame(()=>{
+    const r=menu.getBoundingClientRect();
+    if(r.right>window.innerWidth) menu.style.left=(event.clientX-r.width)+'px';
+    if(r.bottom>window.innerHeight) menu.style.top=(event.clientY-r.height)+'px';
+  });
+}
+
+function ctxEditLink(){
+  closeCtxMenu();
+  if(ctxCtx) openLM(ctxCtx.eid, ctxCtx.pid);
+}
+
+function ctxDelLink(){
+  closeCtxMenu();
+  if(!ctxCtx) return;
+  const e=entities.find(e=>e.id===ctxCtx.eid);
+  const p=e?.props.find(p=>p.id===ctxCtx.pid);
+  if(p?.link){
+    snap();
+    delete p.link;
+    renderCard(ctxCtx.eid);
+    if(curDE===ctxCtx.eid) renderDT(ctxCtx.eid);
+    snap();
+    toast('Liaison supprimée');
+  }
+  ctxCtx=null;
+}
+
+function closeCtxMenu(){
+  document.getElementById('ctxMenu').style.display='none';
+}
+
+function promptCount(id){
+  const e=entities.find(e=>e.id===id);if(!e) return;
+  const n=prompt(`Lignes pour «\u00a0${e.name}\u00a0» :`,e.count);if(n===null) return;
+  const num=parseInt(n);if(!isNaN(num)&&num>0){snap();e.count=num;while(e.rows.length<num)e.rows.push([]);e.rows=e.rows.slice(0,num);renderCard(id);renderEntityList();renderDS();if(curDE===id)renderDT(id);snap();}
+}
+
+// DRAG
+function setupDrag(card,id){
+  const hdr=card.querySelector('.card-header');
+  hdr.addEventListener('mousedown',e=>{
+    if(e.button!==0||e.target.tagName==='INPUT'||e.target.classList.contains('card-del')) return;
+    e.preventDefault();e.stopPropagation();
+    const p=cardPos[id];dragSt={id,sx:e.clientX,sy:e.clientY,ox:p.x,oy:p.y};
+    document.addEventListener('mousemove',onDM);document.addEventListener('mouseup',onDU);
+  });
+}
+function onDM(e){if(!dragSt) return;const dx=(e.clientX-dragSt.sx)/zoom,dy=(e.clientY-dragSt.sy)/zoom;cardPos[dragSt.id]={x:Math.max(0,dragSt.ox+dx),y:Math.max(0,dragSt.oy+dy)};const c=document.getElementById('card-'+dragSt.id);if(c){c.style.left=cardPos[dragSt.id].x+'px';c.style.top=cardPos[dragSt.id].y+'px';}renderConn();}
+function onDU(){if(dragSt){dragSt=null;snap();}document.removeEventListener('mousemove',onDM);document.removeEventListener('mouseup',onDU);}
+
+function renderConn(){
+  const svg=document.getElementById('connections-svg');
+  const colMap={ref:'var(--accent2)',lookup:'var(--accent3)',rollup:'var(--accent4)'};
+  svg.innerHTML=entities.flatMap(e=>e.props.filter(p=>p.link).map(p=>{
+    const t=entities.find(t=>t.id===p.link.entityId);if(!t) return '';
+    const sp=cardPos[e.id],tp=cardPos[t.id];if(!sp||!tp) return '';
+    const x1=sp.x+264,y1=sp.y+50,x2=tp.x,y2=tp.y+50,col=colMap[p.link.linkType]||'var(--accent2)';
+    return `<path d="M${x1},${y1} C${x1+70},${y1} ${x2-70},${y2} ${x2},${y2}" stroke="${col}" stroke-width="1.5" fill="none" opacity=".45" stroke-dasharray="5,4"/>
+    <circle cx="${x1}" cy="${y1}" r="4" fill="${col}" opacity=".7"/><circle cx="${x2}" cy="${y2}" r="4" fill="${col}" opacity=".7"/>`;
+  })).join('');
+}
+
+function renderEntityList(){
+  const el=document.getElementById('entityList');
+  if(!entities.length){el.innerHTML=`<div style="padding:12px 16px;font-size:11px;color:var(--text3)">Aucune entité</div>`;return;}
+  el.innerHTML=entities.map(e=>`<div class="entity-list-item" onclick="focusCard('${e.id}')"><div class="eli-dot" style="background:${e.color}"></div><div class="eli-name">${X(e.name)}</div><div class="eli-count">${e.count}</div></div>`).join('');
+}
+function focusCard(id){
+  const c=document.getElementById('card-'+id);if(!c) return;
+  const cv=document.getElementById('canvas'),pos=cardPos[id];
+  panX=cv.offsetWidth/2-(pos.x+132)*zoom; panY=cv.offsetHeight/2-(pos.y+80)*zoom; applyT();
+  c.classList.add('selected');setTimeout(()=>c.classList.remove('selected'),1200);
+}
+
+// ═══════════════════════════════════════
+// DATA SPACE
+// ═══════════════════════════════════════
+function renderDS(){
+  const el=document.getElementById('dataEntityList');
+  if(!entities.length){el.innerHTML='';return;}
+  el.innerHTML=entities.map(e=>{
+    const f=e.rows.filter(r=>r.some(v=>v&&String(v).trim())).length;
+    return `<div class="data-entity-item${curDE===e.id?' active':''}" onclick="selDE('${e.id}')">
+      <div class="dei-dot" style="background:${e.color}"></div>
+      <div class="dei-info"><div class="dei-name">${X(e.name)}</div><div class="dei-sub">${e.count}L · ${e.props.length}C</div></div>
+      ${f?`<div class="dei-filled">${f}</div>`:''}
+    </div>`;
+  }).join('');
+}
+function selDE(id){curDE=id;renderDS();renderDT(id);}
+
+// COMPUTED
+function getFKOpts(tid){const t=entities.find(e=>e.id===tid);return t?t.rows.map((r,i)=>({v:String(i),l:r[0]||`#${i+1}`})):[];}
+function compLookup(ent,ri,prop){
+  const lk=prop.link,t=entities.find(e=>e.id===lk.entityId);if(!t) return '';
+  const fkP=ent.props.find(p=>p.id===lk.viaFKPropId);if(!fkP) return '';
+  const fkI=ent.props.indexOf(fkP),fkV=ent.rows[ri]?.[fkI];
+  if(fkV===undefined||fkV==='') return '';
+  const tri=parseInt(fkV);if(isNaN(tri)) return '';
+  const tr=t.rows[tri];if(!tr) return '';
+  const di=t.props.findIndex(p=>p.id===lk.lookupDisplayPropId);
+  return tr[di>=0?di:0]||'';
+}
+function compRollup(ent,ri,prop){
+  const lk=prop.link,t=entities.find(e=>e.id===lk.entityId);if(!t) return '';
+  const fkP=t.props.find(p=>p.id===lk.rollupViaFKPropId);if(!fkP) return '';
+  const fkI=t.props.indexOf(fkP);
+  const rows=t.rows.filter(r=>parseInt(r[fkI])===ri);
+  const op=lk.rollupOp||'COUNT';
+  if(op==='COUNT') return rows.length;
+  const fp=t.props.find(p=>p.id===lk.rollupFieldPropId);
+  const fi=fp?t.props.indexOf(fp):0;
+  const nums=rows.map(r=>parseFloat(r[fi])).filter(n=>!isNaN(n));
+  if(!nums.length) return '—';
+  if(op==='SUM') return nums.reduce((a,b)=>a+b,0);
+  if(op==='AVG') return (nums.reduce((a,b)=>a+b,0)/nums.length).toFixed(2);
+  if(op==='MIN') return Math.min(...nums);
+  if(op==='MAX') return Math.max(...nums);
+}
+
+function renderDT(id){
+  const e=entities.find(e=>e.id===id);
+  const main=document.getElementById('dataMain');
+  if(!e){main.innerHTML=`<div class="empty-data"><div class="big">Introuvable</div></div>`;return;}
+  while(e.rows.length<e.count) e.rows.push([]);
+  e.rows=e.rows.slice(0,e.count);e.rows.forEach(r=>{while(r.length<e.props.length) r.push('');});
+  const thCls=p=>!p.link?'':p.link.linkType==='ref'?'th-fk':p.link.linkType==='lookup'?'th-lookup':'th-rollup';
+  const chip=p=>{
+    if(!p.link) return '';
+    const label=p.link.linkType==='ref'?`<span class="th-chip fk">FK</span>`:p.link.linkType==='lookup'?`<span class="th-chip lookup">LOOKUP</span>`:`<span class="th-chip rollup">${p.link.rollupOp||'ROLLUP'}</span>`;
+    return `<span class="th-link-edit" onclick="openLM('${id}','${p.id}')" title="Modifier la liaison">${label}<span class="lk-edit-icon">✎</span></span>`;
+  };
+  const tname=p=>p.link?(entities.find(t=>t.id===p.link.entityId)?.name||''):'';
+  const hasFKProps=e.props.some(p=>p.link?.linkType==='ref');
+  main.innerHTML=`
+  <div class="data-toolbar">
+    <div><div class="data-title">${X(e.name)}</div><div class="data-subtitle">${e.props.length} colonnes</div></div>
+    <div class="spacer"></div>
+    <div class="row-count-tag">${e.count} lignes</div>
+    ${hasFKProps?`<button class="btn" style="color:var(--accent);border-color:rgba(200,240,96,.3)" onclick="openAM('${id}')">⚡ Auto-match</button>`:''}
+    <button class="btn" onclick="openAP('${id}')">+ colonne</button>
+    <button class="btn" onclick="addRow('${id}')">+ ligne</button>
+    <button class="btn danger-btn" onclick="confirmDel('${id}')">Supprimer table</button>
+  </div>
+  <div class="table-wrap" id="tw-${id}" tabindex="0"
+    onkeydown="tableKeydown(event,'${id}')"
+    onpaste="handlePaste(event,'${id}')">
+  <table id="tbl-${id}">
+    <thead><tr>
+      <th style="background:var(--surface3);width:40px;text-align:center">#</th>
+      ${e.props.map((p,pi)=>`<th class="th-col ${thCls(p)}"
+          draggable="true"
+          data-eid="${id}" data-pi="${pi}"
+          ondragstart="colDragStart(event,'${id}',${pi})"
+          ondragover="colDragOver(event,'${id}',${pi})"
+          ondragleave="colDragLeave(event)"
+          ondrop="colDrop(event,'${id}',${pi})"
+          ondragend="colDragEnd(event)">
+        <span class="col-drag-handle" title="Glisser pour réordonner">⠿</span>${X(p.name)}${chip(p)}${tname(p)?`<span style="font-size:9px;color:var(--text3);margin-left:3px">→${X(tname(p))}</span>`:''}
+        <span class="col-del" onclick="delColFromData('${id}',${pi})" title="Supprimer">✕</span>
+      </th>`).join('')}
+    </tr></thead>
+    <tbody>${e.rows.map((r,ri)=>`<tr data-ri="${ri}">
+      <td class="td-rn" onclick="rowNumClick(event,'${id}',${ri})">
+        <div class="rn-num">${ri+1}</div>
+        <div class="rn-del" onclick="event.stopPropagation();delRowFromData('${id}',${ri})">×</div>
+      </td>
+      ${e.props.map((p,pi)=>buildCell(e,r,ri,p,pi,id)).join('')}
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+  // Re-attach selection state visuals
+  applySelectionHighlight(id);
+}
+
+function buildCell(ent,row,ri,prop,pi,eid){
+  const lk=prop.link;
+  const id=eid||ent.id;
+  if(lk?.linkType==='rollup') return `<td class="td-rollup" data-ri="${ri}" data-pi="${pi}"><div class="cell-rollup">${compRollup(ent,ri,prop)}</div></td>`;
+  if(lk?.linkType==='lookup') return `<td class="td-lookup" data-ri="${ri}" data-pi="${pi}"><div class="cell-lookup">${X(String(compLookup(ent,ri,prop)))}</div></td>`;
+  if(lk?.linkType==='ref'){
+    const opts=getFKOpts(lk.entityId),cur=row[pi]||'';
+    return `<td data-ri="${ri}" data-pi="${pi}" onmousedown="cellMouseDown(event,'${id}',${ri},${pi})" oncontextmenu="cellRightClick(event,'${id}',${ri},${pi})"><select class="cell-fk" onchange="setCell('${ent.id}',${ri},${pi},this.value);renderDT('${ent.id}')"><option value="">— aucun —</option>${opts.map(o=>`<option value="${o.v}"${cur===o.v?' selected':''}>${X(o.l)}</option>`).join('')}</select></td>`;
+  }
+  const it=prop.type==='number'?'number':prop.type==='date'?'date':'text';
+  return `<td data-ri="${ri}" data-pi="${pi}" onmousedown="cellMouseDown(event,'${id}',${ri},${pi})" oncontextmenu="cellRightClick(event,'${id}',${ri},${pi})"><input class="cell-input" value="${X(row[pi]||'')}" type="${it}" onchange="setCell('${ent.id}',${ri},${pi},this.value)" onfocus="cellFocus('${id}',${ri},${pi})" onpaste="handlePaste(event,'${id}')"></td>`;
+}
+function setCell(eid,ri,pi,v){
+  const e=entities.find(e=>e.id===eid);
+  if(e&&e.rows[ri]) e.rows[ri][pi]=v;
+  renderDS();
+  // Trigger passive scan after edit
+  if(e?.props[pi] && !e.props[pi].link){
+    triggerPassiveScan(eid, e.props[pi].id);
+  }
+}
+function addRow(id){snap();const e=entities.find(e=>e.id===id);if(!e) return;e.count++;e.rows.push(Array(e.props.length).fill(''));renderDT(id);renderDS();renderEntityList();renderCard(id);snap();}
+
+function delRowFromData(id,ri){
+  snap();
+  const e=entities.find(e=>e.id===id);if(!e) return;
+  e.rows.splice(ri,1);e.count=Math.max(0,e.count-1);
+  renderDT(id);renderDS();renderEntityList();renderCard(id);snap();
+  toast('Ligne supprimée');
+}
+
+function delColFromData(id,pi){
+  const e=entities.find(e=>e.id===id);if(!e) return;
+  const pname=e.props[pi]?.name||'cette colonne';
+  if(!confirm(`Supprimer la colonne «\u00a0${pname}\u00a0» et toutes ses données ?`)) return;
+  snap();
+  e.props.splice(pi,1);e.rows.forEach(r=>r.splice(pi,1));
+  renderCard(id);renderDT(id);renderDS();snap();
+  toast(`Colonne «\u00a0${pname}\u00a0» supprimée`);
+}
+// ═══════════════════════════════════════
+// AUTO-MATCH (RECHERCHEV)
+// ═══════════════════════════════════════
+let amCtx=null; // {entityId}
+
+function openAM(entityId){
+  const e=entities.find(e=>e.id===entityId);if(!e) return;
+  const fkProps=e.props.filter(p=>p.link?.linkType==='ref');
+  if(!fkProps.length){toast('Aucune colonne FK dans cette table');return;}
+  amCtx={entityId};
+
+  // FK col selector (only FK props)
+  document.getElementById('amFKCol').innerHTML=fkProps.map(p=>`<option value="${p.id}">${X(p.name)} → ${X(entities.find(t=>t.id===p.link.entityId)?.name||'?')}</option>`).join('');
+  document.getElementById('amSrcName').textContent=e.name;
+  document.getElementById('amPreview').style.display='none';
+  refreshAmSourceCol();
+  document.getElementById('amModal').classList.add('open');
+}
+
+function refreshAmSourceCol(){
+  const e=entities.find(e=>e.id===amCtx?.entityId);if(!e) return;
+  const fkPropId=document.getElementById('amFKCol').value;
+  const fkProp=e.props.find(p=>p.id===fkPropId);
+  const target=fkProp?entities.find(t=>t.id===fkProp.link.entityId):null;
+
+  // Source col: all non-FK, non-lookup, non-rollup props in source entity
+  const srcCols=e.props.filter(p=>!p.link);
+  document.getElementById('amSrcCol').innerHTML=srcCols.map(p=>`<option value="${p.id}">${X(p.name)}</option>`).join('');
+
+  // Target col: all props in target entity
+  document.getElementById('amTgtName').textContent=target?.name||'';
+  document.getElementById('amTgtCol').innerHTML=target
+    ? target.props.map(p=>`<option value="${p.id}">${X(p.name)}</option>`).join('')
+    : '<option>— choisir une FK d\'abord —</option>';
+
+  document.getElementById('amPreview').style.display='none';
+}
+
+function runMatch(preview=false){
+  const e=entities.find(e=>e.id===amCtx?.entityId);if(!e) return null;
+  const fkPropId=document.getElementById('amFKCol').value;
+  const srcColId=document.getElementById('amSrcCol').value;
+  const tgtColId=document.getElementById('amTgtCol').value;
+  const caseIns=document.getElementById('amCaseInsensitive').checked;
+  const trim=document.getElementById('amTrimSpaces').checked;
+
+  const fkProp=e.props.find(p=>p.id===fkPropId);if(!fkProp) return null;
+  const target=entities.find(t=>t.id===fkProp.link.entityId);if(!target) return null;
+  const srcColIdx=e.props.findIndex(p=>p.id===srcColId);
+  const tgtColIdx=target.props.findIndex(p=>p.id===tgtColId);
+  const fkColIdx=e.props.findIndex(p=>p.id===fkPropId);
+  if(srcColIdx===-1||tgtColIdx===-1||fkColIdx===-1) return null;
+
+  const norm=v=>{let s=String(v||'');if(trim)s=s.trim();if(caseIns)s=s.toLowerCase();return s;};
+
+  // Build lookup index from target: normValue → row index
+  const idx=new Map();
+  target.rows.forEach((r,i)=>{ const k=norm(r[tgtColIdx]); if(k&&!idx.has(k)) idx.set(k,i); });
+
+  const results=e.rows.map((r,ri)=>{
+    const key=norm(r[srcColIdx]);
+    const match=key?idx.get(key):undefined;
+    return {ri, srcVal:r[srcColIdx]||'', matched:match!==undefined, matchIdx:match, currentFK:r[fkColIdx]};
+  });
+  return {results,fkColIdx,e,target,srcColIdx,tgtColIdx};
+}
+
+function previewAutoMatch(){
+  const res=runMatch(true);if(!res) return;
+  const {results,target}=res;
+  const hits=results.filter(r=>r.matched).length;
+  const misses=results.filter(r=>!r.matched&&r.srcVal).length;
+  const empty=results.filter(r=>!r.srcVal).length;
+
+  const rows=results.slice(0,40).map(r=>{
+    if(!r.srcVal) return `<div class="am-preview-row"><div class="am-dot" style="background:var(--text3)"></div><div class="am-val" style="color:var(--text3)">— vide —</div><div class="am-nomatch">ignoré</div></div>`;
+    const tgtLabel=r.matched?(target.rows[r.matchIdx]?.[0]||`#${r.matchIdx+1}`):'';
+    return `<div class="am-preview-row">
+      <div class="am-dot ${r.matched?'hit':'miss'}"></div>
+      <div class="am-val">${X(r.srcVal)}</div>
+      ${r.matched?`<div class="am-match">→ ${X(tgtLabel)}</div>`:`<div class="am-nomatch">aucune correspondance</div>`}
+    </div>`;
+  }).join('');
+
+  const moreMsg=results.length>40?`<div style="font-size:11px;color:var(--text3);padding-top:6px">… et ${results.length-40} lignes supplémentaires</div>`:'';
+  const el=document.getElementById('amPreview');
+  el.style.display='block';
+  el.innerHTML=rows+moreMsg+`<div class="am-stats"><strong>${hits} correspondance${hits>1?'s':''} trouvée${hits>1?'s':''}</strong>${misses?` · <span class="miss-count">${misses} sans correspondance</span>`:''}${empty?` · ${empty} vide${empty>1?'s':''} ignoré${empty>1?'s':''}`:''}.</div>`;
+}
+
+function doAutoMatch(){
+  const res=runMatch();if(!res) return;
+  const {results,fkColIdx,e}=res;
+  snap();
+  let count=0;
+  results.forEach(r=>{
+    if(r.matched){
+      e.rows[r.ri][fkColIdx]=String(r.matchIdx);
+      count++;
+    }
+  });
+  closeM('amModal');
+  renderDT(e.id);renderDS();renderCard(e.id);
+  snap();
+  const missed=results.filter(r=>r.srcVal&&!r.matched).length;
+  toast(`⚡ ${count} ligne${count>1?'s':''} matchée${count>1?'s':''}${missed?` · ${missed} sans correspondance`:''}`);
+}
+
+function confirmDel(id){
+  const e=entities.find(e=>e.id===id);if(!e) return;
+  if(!confirm(`Supprimer «\u00a0${e.name}\u00a0» et toutes ses données ?`)) return;
+  deleteEntity(id);
+  if(entities.length) selDE(entities[0].id);
+  else document.getElementById('dataMain').innerHTML=`<div class="empty-data"><div class="big">Aucune entité</div><div>Retourne dans le Modèle.</div></div>`;
+}
+
+// ═══════════════════════════════════════
+// LINK MODAL
+// ═══════════════════════════════════════
+function onLkType(){
+  const lt=document.getElementById('lkType').value;
+  document.getElementById('lkLookupCfg').classList.toggle('visible',lt==='lookup');
+  document.getElementById('lkRollupCfg').classList.toggle('visible',lt==='rollup');
+  document.getElementById('lkPropRow').style.display=lt==='rollup'?'none':'flex';
+  refreshLkProps();
+}
+function selRop(btn){document.querySelectorAll('.rop').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');}
+function openLM(eid,pid){
+  const e=entities.find(e=>e.id===eid),p=e?.props.find(p=>p.id===pid);if(!e||!p) return;
+  const others=entities.filter(en=>en.id!==eid);if(!others.length){toast('Crée au moins 2 entités');return;}
+  lkCtx={eid,pid};
+  document.getElementById('lkEntity').innerHTML=others.map(en=>`<option value="${en.id}"${p.link?.entityId===en.id?' selected':''}>${X(en.name)}</option>`).join('');
+  document.getElementById('lkType').value=p.link?.linkType||'ref';
+  refreshLkProps();onLkType();
+  if(p.link?.rollupOp) document.querySelectorAll('.rop').forEach(b=>b.classList.toggle('selected',b.dataset.op===p.link.rollupOp));
+  // Show/hide remove button, update save label
+  const hasLink=!!p.link;
+  document.getElementById('lkRemoveBtn').style.display=hasLink?'inline-block':'none';
+  document.getElementById('lkSaveBtn').textContent=hasLink?'Enregistrer':'Lier';
+  document.getElementById('lkModalTitle').textContent=hasLink?'Modifier la liaison':'Lier une propriété';
+  document.getElementById('linkModal').classList.add('open');
+}
+function refreshLkProps(){
+  const eid=document.getElementById('lkEntity').value,t=entities.find(e=>e.id===eid);
+  const lt=document.getElementById('lkType').value;
+  const se=entities.find(e=>e.id===lkCtx?.eid),sp=se?.props.find(p=>p.id===lkCtx?.pid);
+  const ps=document.getElementById('lkProp');
+  if(t) ps.innerHTML=t.props.map(pr=>`<option value="${pr.id}"${sp?.link?.propId===pr.id?' selected':''}>${X(pr.name)}</option>`).join('');else ps.innerHTML='';
+  if(lt==='lookup'&&t&&se){
+    document.getElementById('lkDisplayProp').innerHTML=t.props.map(pr=>`<option value="${pr.id}"${sp?.link?.lookupDisplayPropId===pr.id?' selected':''}>${X(pr.name)}</option>`).join('');
+    const fks=se.props.filter(p=>p.link?.entityId===eid&&p.link.linkType==='ref'&&p.id!==lkCtx.pid);
+    document.getElementById('lkViaFK').innerHTML=fks.length?fks.map(p=>`<option value="${p.id}"${sp?.link?.viaFKPropId===p.id?' selected':''}>${X(p.name)}</option>`).join(''):`<option value="">— aucune FK vers ${X(t.name)} —</option>`;
+  }
+  if(lt==='rollup'&&t&&se){
+    const fks=t.props.filter(p=>p.link?.entityId===se.id&&p.link.linkType==='ref');
+    document.getElementById('lkRollupViaFK').innerHTML=fks.length?fks.map(p=>`<option value="${p.id}"${sp?.link?.rollupViaFKPropId===p.id?' selected':''}>${X(p.name)}</option>`).join(''):`<option value="">— aucune FK vers ${X(se.name)} —</option>`;
+    document.getElementById('lkRollupField').innerHTML=t.props.map(pr=>`<option value="${pr.id}"${sp?.link?.rollupFieldPropId===pr.id?' selected':''}>${X(pr.name)}</option>`).join('');
+  }
+}
+function saveLink(){
+  if(!lkCtx) return;
+  const e=entities.find(e=>e.id===lkCtx.eid),p=e?.props.find(p=>p.id===lkCtx.pid);if(!p) return;
+  snap();
+  const tid=document.getElementById('lkEntity').value,lt=document.getElementById('lkType').value;
+  if(lt==='ref'){p.link={entityId:tid,propId:document.getElementById('lkProp').value,linkType:'ref'};}
+  else if(lt==='lookup'){const v=document.getElementById('lkViaFK').value;if(!v){toast('⚠ Crée d\'abord une FK vers cette entité');return;}p.link={entityId:tid,propId:document.getElementById('lkProp').value,linkType:'lookup',lookupDisplayPropId:document.getElementById('lkDisplayProp').value,viaFKPropId:v};}
+  else{const v=document.getElementById('lkRollupViaFK').value;if(!v){toast('⚠ La table cible doit avoir une FK vers cette entité');return;}p.link={entityId:tid,propId:document.getElementById('lkProp').value,linkType:'rollup',rollupViaFKPropId:v,rollupFieldPropId:document.getElementById('lkRollupField').value,rollupOp:document.querySelector('.rop.selected')?.dataset.op||'COUNT'};}
+  closeM('linkModal');renderCard(lkCtx.eid);if(curDE===lkCtx.eid)renderDT(lkCtx.eid);snap();toast('Liaison créée');
+}
+function removeLink(){
+  if(!lkCtx) return;
+  const e=entities.find(e=>e.id===lkCtx.eid),p=e?.props.find(p=>p.id===lkCtx.pid);if(p) delete p.link;
+  closeM('linkModal');renderCard(lkCtx.eid);if(curDE===lkCtx.eid)renderDT(lkCtx.eid);snap();toast('Liaison supprimée');
+}
+
+// ═══════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════
+function openExport(){if(!entities.length){toast('Aucune entité');return;}document.getElementById('exportModal').classList.add('open');}
+async function doExport(){
+  const fmts=[...document.querySelectorAll('.format-opt.selected')].map(el=>el.dataset.fmt);
+  if(!fmts.length){toast('Sélectionne un format');return;}
+  const zip=new JSZip();
+  entities.forEach(e=>{
+    const res=e.rows.map((r,ri)=>{const o={};e.props.forEach((p,pi)=>{
+      if(p.link?.linkType==='lookup') o[p.name]=compLookup(e,ri,p);
+      else if(p.link?.linkType==='rollup') o[p.name]=compRollup(e,ri,p);
+      else if(p.link?.linkType==='ref'){const opts=getFKOpts(p.link.entityId),opt=opts[parseInt(r[pi])];o[p.name]=opt?opt.l:(r[pi]||'');}
+      else o[p.name]=r[pi]||'';});return o;});
+    const h=e.props.map(p=>p.name),fn=slugify(e.name),q=v=>`"${String(v).replace(/"/g,'""')}"`;
+    fmts.forEach(f=>{const folder=zip.folder(f);
+      if(f==='csv') folder.file(`${fn}.csv`,h.map(q).join(',')+'\n'+res.map(r=>h.map(k=>q(r[k]||'')).join(',')).join('\n'));
+      else if(f==='json'){const sc={entity:e.name,count:e.count,properties:e.props.map(p=>({name:p.name,type:p.type,...(p.link?{link:{type:p.link.linkType,entity:entities.find(en=>en.id===p.link.entityId)?.name}}:{})}))};folder.file(`${fn}.json`,JSON.stringify({schema:sc,data:res},null,2));}
+      else if(f==='tsv') folder.file(`${fn}.tsv`,h.join('\t')+'\n'+res.map(r=>h.map(k=>String(r[k]||'').replace(/\t/g,' ')).join('\t')).join('\n'));
+      else if(f==='md') folder.file(`${fn}.md`,'| '+h.join(' | ')+' |\n| '+h.map(()=>'---').join(' | ')+' |\n'+res.map(r=>'| '+h.map(k=>String(r[k]||'')).join(' | ')+' |').join('\n'));
+    });
+  });
+  zip.file('manifest.json',JSON.stringify({created:new Date().toISOString(),entities:entities.map(e=>({name:e.name,color:e.color,count:e.count,props:e.props.length})),formats:fmts},null,2));
+  const blob=await zip.generateAsync({type:'blob'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='entityforge-export.zip';a.click();
+  closeM('exportModal');toast('Package exporté !');
+}
+function slugify(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');}
+
+// ═══════════════════════════════════════
+// TUTORIAL
+// ═══════════════════════════════════════
+function openTutorial(){tutIdx=0;tutGo(0);document.getElementById('tutorialModal').classList.add('open');}
+function tutGo(i){
+  tutIdx=i;const N=6;
+  document.querySelectorAll('.tut-tab').forEach((t,j)=>t.classList.toggle('active',j===i));
+  document.querySelectorAll('.tut-sec').forEach((s,j)=>s.classList.toggle('active',j===i));
+  document.getElementById('tutPg').textContent=`${i+1} / ${N}`;
+  document.getElementById('tutPrev').disabled=i===0;
+  document.getElementById('tutNext').textContent=i===N-1?'Fermer':'Suiv. →';
+}
+function tutStep(d){const N=6;const ni=tutIdx+d;if(ni<0) return;if(ni>=N){closeM('tutorialModal');return;}tutGo(ni);}
+
+// ═══════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════
+function switchSpace(s){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',(i===0&&s==='model')||(i===1&&s==='data')));
+  document.getElementById('space-model').style.display=s==='model'?'flex':'none';
+  document.getElementById('space-data').style.display=s==='data'?'flex':'none';
+  if(s==='data'){renderDS();if(!curDE&&entities.length)selDE(entities[0].id);else if(curDE)renderDT(curDE);}
+}
+function closeM(id){document.getElementById(id).classList.remove('open');}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400);}
+function X(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+// ═══════════════════════════════════════
+// DEMO
+// ═══════════════════════════════════════
+function demo(){
+  const p1a=uid(),p1b=uid(),p1c=uid(),p2a=uid(),p2b=uid(),p2c=uid(),p2d=uid(),p2e=uid(),p3a=uid(),p3b=uid(),p3c=uid(),p3d=uid();
+  const e1=uid(),e2=uid(),e3=uid();
+  entities=[
+    {id:e1,name:'Clients',color:'#c8f060',count:4,
+      props:[{id:p1a,name:'Nom',type:'text'},{id:p1b,name:'Email',type:'email'},
+             {id:p1c,name:'Nb commandes',type:'number',link:{entityId:e2,propId:p2a,linkType:'rollup',rollupViaFKPropId:p2b,rollupFieldPropId:p2a,rollupOp:'COUNT'}}],
+      rows:[['Alice','alice@mail.com'],['Bob','bob@mail.com'],['Clara','clara@mail.com'],['David','david@mail.com']]},
+    {id:e2,name:'Commandes',color:'#7dc8ff',count:6,
+      props:[
+        {id:p2a,name:'Référence',type:'text'},
+        {id:p2b,name:'Client',type:'text',link:{entityId:e1,propId:p1a,linkType:'ref'}},
+        {id:p2c,name:'Nom client',type:'text',link:{entityId:e1,propId:p1a,linkType:'lookup',lookupDisplayPropId:p1a,viaFKPropId:p2b}},
+        {id:p2d,name:'Montant',type:'number'},
+        {id:p2e,name:'Nom (brut)',type:'text'},
+      ],
+      // Col 4 (Nom brut) has raw text names — perfect for auto-match demo
+      rows:[
+        ['CMD-001','0','','250','Alice'],
+        ['CMD-002','1','','180','Bob'],
+        ['CMD-003','0','','420','Alice'],
+        ['CMD-004','2','','90','Clara'],
+        ['CMD-005','1','','310','Bob'],
+        ['CMD-006','3','','150','David'],
+      ]},
+    {id:e3,name:'Produits',color:'#f0a060',count:3,
+      props:[{id:p3a,name:'Nom',type:'text'},{id:p3b,name:'Prix',type:'number'},{id:p3c,name:'Catégorie',type:'select'},{id:p3d,name:'Stock',type:'number'}],
+      rows:[['Chaise design','149','mobilier','23'],['Lampe arc','89','luminaire','41'],['Tapis berbère','320','textile','8']]}
+  ];
+  cardPos[e1]={x:40,y:60};cardPos[e2]={x:360,y:60};cardPos[e3]={x:700,y:60};
+  renderAll(); snap();
+  toast('Démo chargée — essaie ⚡ Auto-match sur Commandes → Clients !');
+}
+// ═══════════════════════════════════════
+// SCAN ENGINE — correspondances entre tables
+// ═══════════════════════════════════════
+let scanProposals = [];   // [{srcEid,srcPid,tgtEid,tgtPid,matches,score,samples}]
+let scanIdx = 0;          // current proposal shown in drawer
+let suggestPending = null; // current passive suggestion
+let passiveDebounce = null;
+const PASSIVE_DELAY = 4000; // ms after last keystroke before passive suggest fires
+const MIN_MATCH_SCORE = 0.4; // minimum overlap ratio to propose
+const MIN_MATCH_COUNT = 2;   // minimum absolute matches
+
+// ── Core algorithm ──────────────────────────────
+function normVal(v, caseIns=true, trimSp=true){
+  let s=String(v||'');
+  if(trimSp) s=s.trim();
+  if(caseIns) s=s.toLowerCase();
+  return s;
+}
+
+function colValues(entity, propIdx){
+  return entity.rows
+    .map(r=>normVal(r[propIdx]))
+    .filter(v=>v!=='');
+}
+
+// Compare two columns, return {matchCount, score, samples:[value,...]}
+function compareColumns(eA, piA, eB, piB){
+  const vA=new Set(colValues(eA,piA));
+  const vB=new Set(colValues(eB,piB));
+  if(!vA.size||!vB.size) return {matchCount:0,score:0,samples:[]};
+  const shared=[...vA].filter(v=>vB.has(v));
+  const score=shared.length/Math.min(vA.size,vB.size);
+  return {matchCount:shared.length, score, samples:shared.slice(0,3)};
+}
+
+// Run full scan across all entity pairs, skipping already-linked cols
+function buildProposals(){
+  const proposals=[];
+  const seen=new Set();
+
+  for(let i=0;i<entities.length;i++){
+    for(let j=i+1;j<entities.length;j++){
+      const eA=entities[i], eB=entities[j];
+      for(let piA=0;piA<eA.props.length;piA++){
+        const pA=eA.props[piA];
+        // Skip computed cols
+        if(pA.link) continue;
+        for(let piB=0;piB<eB.props.length;piB++){
+          const pB=eB.props[piB];
+          if(pB.link) continue;
+
+          // Check not already FK-linked in either direction
+          const alreadyLinked=entities.some(e=>e.props.some(p=>
+            p.link?.linkType==='ref'&&(
+              (p.link.entityId===eB.id&&e.id===eA.id)||
+              (p.link.entityId===eA.id&&e.id===eB.id)
+            )
+          ));
+          if(alreadyLinked) continue;
+
+          const key=`${eA.id}:${piA}:${eB.id}:${piB}`;
+          if(seen.has(key)) continue;
+          seen.add(key);
+
+          const {matchCount,score,samples}=compareColumns(eA,piA,eB,piB);
+          if(matchCount>=MIN_MATCH_COUNT && score>=MIN_MATCH_SCORE){
+            proposals.push({
+              srcEid:eA.id, srcPid:pA.id, srcPiA:piA,
+              tgtEid:eB.id, tgtPid:pB.id, tgtPiB:piB,
+              matchCount, score, samples,
+              dismissed:false
+            });
+          }
+        }
+      }
+    }
+  }
+  // Sort by score desc
+  proposals.sort((a,b)=>b.score-a.score);
+  return proposals;
+}
+
+// ── Scan Drawer UI ───────────────────────────────
+function openScan(){
+  document.getElementById('scanDrawer').classList.add('open');
+  runScan();
+}
+function closeScan(){document.getElementById('scanDrawer').classList.remove('open');}
+
+function runScan(){
+  const body=document.getElementById('scanBody');
+  body.innerHTML=`<div class="scan-running"><div class="scan-spinner"></div><div>Analyse en cours…</div></div>`;
+  // Micro-delay so spinner renders
+  setTimeout(()=>{
+    scanProposals=buildProposals().filter(p=>!p.dismissed);
+    renderScanResults();
+  },120);
+}
+
+function confLabel(score){
+  if(score>=0.8) return {cls:'high',txt:'Forte'};
+  if(score>=0.5) return {cls:'med',txt:'Moyenne'};
+  return {cls:'low',txt:'Faible'};
+}
+
+function renderScanResults(){
+  const body=document.getElementById('scanBody');
+  const active=scanProposals.filter(p=>!p.dismissed);
+
+  if(!active.length){
+    body.innerHTML=`<div class="scan-empty"><div class="big">Rien détecté</div><div>Aucune correspondance entre les colonnes remplies, ou toutes déjà reliées.</div></div>`;
+    return;
+  }
+
+  const conf=confLabel;
+  body.innerHTML=`<div class="scan-summary"><strong>${active.length}</strong> correspondance${active.length>1?'s':''} détectée${active.length>1?'s':''}. Relie-les une par une ou ignore celles qui ne sont pas pertinentes.</div>`
+    +active.map((p,i)=>{
+      const srcE=entities.find(e=>e.id===p.srcEid);
+      const tgtE=entities.find(e=>e.id===p.tgtEid);
+      const srcP=srcE?.props.find(pr=>pr.id===p.srcPid);
+      const tgtP=tgtE?.props.find(pr=>pr.id===p.tgtPid);
+      if(!srcE||!tgtE||!srcP||!tgtP) return '';
+      const {cls,txt}=conf(p.score);
+      const pct=Math.round(p.score*100);
+      const samples=p.samples.map(s=>`"${s}"`).join(', ');
+      return `<div class="prop-card" id="pcard-${i}">
+        <div class="prop-card-header">
+          <span class="conf-badge ${cls}">${txt} — ${pct}%</span>
+          <span style="font-size:10px;color:var(--text3)">${p.matchCount} valeur${p.matchCount>1?'s':''} communes</span>
+        </div>
+        <div class="prop-card-cols">
+          <div class="prop-col-box">
+            <div class="pcb-entity" style="color:${srcE.color}">${X(srcE.name)}</div>
+            <div class="pcb-prop">${X(srcP.name)}</div>
+            <div class="pcb-samples">${samples}</div>
+          </div>
+          <div class="prop-arrow">⇌</div>
+          <div class="prop-col-box">
+            <div class="pcb-entity" style="color:${tgtE.color}">${X(tgtE.name)}</div>
+            <div class="pcb-prop">${X(tgtP.name)}</div>
+          </div>
+        </div>
+        <div class="prop-card-footer">
+          <span class="scan-match-count"></span>
+          <button class="btn" style="font-size:11px;padding:4px 10px" onclick="dismissProposal(${i})">Ignorer</button>
+          <button class="btn primary" style="font-size:11px;padding:4px 10px" onclick="connectProposal(${i})">Relier →</button>
+        </div>
+      </div>`;
+    }).join('');
+}
+
+// Shared helper — creates a new FK column next to srcPid and auto-matches via srcPid values
+function createFKAndMatch(srcEid, srcPid, tgtEid, tgtPid){
+  const srcE=entities.find(e=>e.id===srcEid);
+  const tgtE=entities.find(e=>e.id===tgtEid);
+  const srcProp=srcE?.props.find(p=>p.id===srcPid);
+  const tgtProp=tgtE?.props.find(p=>p.id===tgtPid);
+  if(!srcE||!tgtE||!srcProp||!tgtProp) return;
+
+  snap();
+
+  // 1. Create new FK column named "<SourceProp>_id" right after the source column
+  const srcPi=srcE.props.indexOf(srcProp);
+  const newFKPropId=uid();
+  const newFKProp={id:newFKPropId, name:srcProp.name+'_fk', type:'text',
+    link:{entityId:tgtEid, propId:tgtPid, linkType:'ref'}};
+  srcE.props.splice(srcPi+1, 0, newFKProp);
+  srcE.rows.forEach(r=>r.splice(srcPi+1, 0, ''));
+
+  // 2. Auto-match: for each row, look up the text value of srcProp in tgtProp column
+  const tgtPropIdx=tgtE.props.indexOf(tgtProp);
+  const fkColIdx=srcPi+1; // newly inserted column
+
+  // Build lookup map: normalised tgtProp value → row index
+  const lookup=new Map();
+  tgtE.rows.forEach((r,i)=>{
+    const k=String(r[tgtPropIdx]||'').trim().toLowerCase();
+    if(k&&!lookup.has(k)) lookup.set(k,i);
+  });
+
+  let matched=0, missed=0;
+  srcE.rows.forEach((r,ri)=>{
+    const srcVal=String(r[srcPi]||'').trim().toLowerCase();
+    if(!srcVal){return;}
+    const hit=lookup.get(srcVal);
+    if(hit!==undefined){r[fkColIdx]=String(hit); matched++;}
+    else missed++;
+  });
+
+  renderCard(srcEid);
+  renderConn();
+  if(curDE===srcEid) renderDT(srcEid);
+  renderDS();
+  snap();
+
+  const missMsg=missed?` · ${missed} sans correspondance (à compléter manuellement)`:'';
+  toast(`Colonne FK «\u00a0${newFKProp.name}\u00a0» créée — ${matched} ligne${matched!==1?'s':''} matchée${matched!==1?'s':''}${missMsg}`);
+}
+
+function connectProposal(i){
+  const p=scanProposals.filter(pr=>!pr.dismissed)[i];
+  if(!p) return;
+  p.dismissed=true;
+  createFKAndMatch(p.srcEid, p.srcPid, p.tgtEid, p.tgtPid);
+  setTimeout(()=>renderScanResults(), 50);
+}
+
+function dismissProposal(i){
+  const active=scanProposals.filter(pr=>!pr.dismissed);
+  if(active[i]) active[i].dismissed=true;
+  renderScanResults();
+}
+
+// ── Passive suggestion ────────────────────────────
+// Called after every cell edit — debounced
+function triggerPassiveScan(editedEid, editedPid){
+  if(passiveDebounce) clearTimeout(passiveDebounce);
+  // Don't suggest if scan drawer is open (user is already in scan mode)
+  if(document.getElementById('scanDrawer').classList.contains('open')) return;
+  // Don't suggest if a suggestion is already showing
+  if(suggestPending) return;
+
+  passiveDebounce=setTimeout(()=>{
+    passiveCheckForSuggestion(editedEid, editedPid);
+  }, PASSIVE_DELAY);
+}
+
+function passiveCheckForSuggestion(editedEid, editedPid){
+  // Only scan the edited column against all other cols
+  const srcE=entities.find(e=>e.id===editedEid);
+  if(!srcE) return;
+  const srcPropIdx=srcE.props.findIndex(p=>p.id===editedPid);
+  if(srcPropIdx===-1) return;
+  const srcProp=srcE.props[srcPropIdx];
+  if(srcProp.link) return; // already linked
+
+  const srcVals=new Set(colValues(srcE, srcPropIdx));
+  if(srcVals.size<MIN_MATCH_COUNT) return; // not enough data yet
+
+  let best=null;
+  for(const tgtE of entities){
+    if(tgtE.id===editedEid) continue;
+    for(let pi=0;pi<tgtE.props.length;pi++){
+      const tgtProp=tgtE.props[pi];
+      if(tgtProp.link) continue;
+      // Skip if already a FK exists between these two entities
+      const linked=srcE.props.some(p=>p.link?.entityId===tgtE.id&&p.link.linkType==='ref')
+                 ||tgtE.props.some(p=>p.link?.entityId===editedEid&&p.link.linkType==='ref');
+      if(linked) continue;
+      // Skip dismissed proposals
+      const alreadyDismissed=scanProposals.some(p=>p.dismissed&&p.srcEid===editedEid&&p.srcPid===editedPid&&p.tgtEid===tgtE.id&&p.tgtPid===tgtProp.id);
+      if(alreadyDismissed) continue;
+
+      const {matchCount,score,samples}=compareColumns(srcE,srcPropIdx,tgtE,pi);
+      if(matchCount>=MIN_MATCH_COUNT && score>=MIN_MATCH_SCORE){
+        if(!best||score>best.score){
+          best={srcEid:editedEid,srcPid:editedPid,tgtEid:tgtE.id,tgtPid:tgtProp.id,matchCount,score,samples,tgtE,tgtProp};
+        }
+      }
+    }
+  }
+
+  if(best) showSuggestChip(best);
+}
+
+function showSuggestChip(match){
+  suggestPending=match;
+  const srcE=entities.find(e=>e.id===match.srcEid);
+  const srcP=srcE?.props.find(p=>p.id===match.srcPid);
+  const pct=Math.round(match.score*100);
+  const samples=match.samples.slice(0,2).map(s=>`"${s}"`).join(', ');
+  document.getElementById('suggestBody').innerHTML=
+    `<em>${X(srcE?.name)} · ${X(srcP?.name)}</em> ressemble à <em>${X(match.tgtE?.name)} · ${X(match.tgtProp?.name)}</em>.<br>
+     ${pct}% de valeurs communes — ex : ${samples}.`;
+  const chip=document.getElementById('suggestChip');
+  chip.classList.add('show');
+  chip.style.display='block';
+}
+
+function dismissSuggest(later=false){
+  if(suggestPending && !later){
+    // Mark as dismissed so passive scan doesn't re-propose it
+    scanProposals.push({...suggestPending, dismissed:true});
+  }
+  suggestPending=null;
+  const chip=document.getElementById('suggestChip');
+  chip.classList.remove('show');
+  setTimeout(()=>{ chip.style.display='none'; },300);
+}
+
+function acceptSuggest(){
+  if(!suggestPending) return;
+  const m=suggestPending;
+  dismissSuggest(false);
+  createFKAndMatch(m.srcEid, m.srcPid, m.tgtEid, m.tgtPid);
+}
+
+// ═══════════════════════════════════════
+// SPREADSHEET FEATURES
+// ═══════════════════════════════════════
+
+// ── Selection state ─────────────────────
+let sel = null; // {eid, r0,c0,r1,c1} — selection range (anchor=r0,c0)
+let isMouseSelecting = false;
+let fillDragging = false;
+let fillStart = null; // {eid,ri,pi,value}
+
+function cellFocus(eid,ri,pi){
+  sel={eid,r0:ri,c0:pi,r1:ri,c1:pi};
+  applySelectionHighlight(eid);
+}
+
+function cellMouseDown(event,eid,ri,pi){
+  if(event.button!==0) return;
+  // Check if fill handle was clicked (it's an absolute child of the anchor td)
+  if(event.target.classList.contains('fill-handle')) return;
+  sel={eid,r0:ri,c0:pi,r1:ri,c1:pi};
+  isMouseSelecting=true;
+  applySelectionHighlight(eid);
+}
+
+function rowNumClick(event,eid,ri){
+  event.stopPropagation();
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  const ncols=e.props.length;
+  sel={eid,r0:ri,c0:0,r1:ri,c1:ncols-1};
+  applySelectionHighlight(eid);
+  // Add row-sel class
+  const tbl=document.getElementById('tbl-'+eid);
+  if(tbl){
+    tbl.querySelectorAll('tr').forEach(tr=>tr.classList.remove('row-sel'));
+    const row=tbl.querySelector(`tr[data-ri="${ri}"]`);
+    if(row) row.classList.add('row-sel');
+  }
+}
+
+document.addEventListener('mousemove',e=>{
+  if(!isMouseSelecting||!sel) return;
+  const td=e.target.closest('td[data-ri]');
+  if(!td) return;
+  const ri=parseInt(td.dataset.ri),pi=parseInt(td.dataset.pi);
+  if(isNaN(ri)||isNaN(pi)) return;
+  sel.r1=ri; sel.c1=pi;
+  applySelectionHighlight(sel.eid);
+});
+document.addEventListener('mouseup',()=>{isMouseSelecting=false;});
+
+function applySelectionHighlight(eid){
+  const tbl=document.getElementById('tbl-'+eid);
+  if(!tbl||!sel||sel.eid!==eid) return;
+  const minR=Math.min(sel.r0,sel.r1),maxR=Math.max(sel.r0,sel.r1);
+  const minC=Math.min(sel.c0,sel.c1),maxC=Math.max(sel.c0,sel.c1);
+
+  // Remove old
+  tbl.querySelectorAll('.sel,.sel-anchor').forEach(el=>{
+    el.classList.remove('sel','sel-anchor');
+    el.querySelector('.fill-handle')?.remove();
+  });
+
+  // Apply new
+  for(let ri=minR;ri<=maxR;ri++){
+    for(let ci=minC;ci<=maxC;ci++){
+      const td=tbl.querySelector(`tr[data-ri="${ri}"] td[data-pi="${ci}"]`);
+      if(!td) continue;
+      if(ri===sel.r0&&ci===sel.c0){
+        td.classList.add('sel-anchor');
+        // Add fill handle
+        if(!td.querySelector('.fill-handle')){
+          const fh=document.createElement('div');
+          fh.className='fill-handle';
+          fh.title='Tirer pour incrémenter';
+          fh.addEventListener('mousedown',ev=>{ev.stopPropagation();startFillDrag(ev,eid,sel.r0,sel.c0);});
+          td.appendChild(fh);
+        }
+      } else {
+        td.classList.add('sel');
+      }
+    }
+  }
+}
+
+// ── Keyboard shortcuts ───────────────────
+function tableKeydown(event,eid){
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  const nrows=e.rows.length, ncols=e.props.length;
+
+  // Ctrl+A — select all
+  if((event.ctrlKey||event.metaKey)&&event.key==='a'){
+    event.preventDefault();
+    sel={eid,r0:0,c0:0,r1:nrows-1,c1:ncols-1};
+    applySelectionHighlight(eid);
+    // Flash
+    const tw=document.getElementById('tw-'+eid);
+    if(tw){tw.style.outline='2px solid var(--accent2)';setTimeout(()=>tw.style.outline='',300);}
+    toast(`${nrows}×${ncols} cellules sélectionnées`);
+    return;
+  }
+
+  // Arrow navigation (when a cell is anchored, move selection)
+  if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&sel?.eid===eid){
+    const active=document.activeElement;
+    if(active&&active.classList.contains('cell-input')){
+      // Let the input handle left/right normally while editing
+    }
+  }
+
+  // Delete/Backspace — clear selection
+  if((event.key==='Delete'||event.key==='Backspace')&&!event.ctrlKey&&sel?.eid===eid){
+    const active=document.activeElement;
+    if(active&&(active.classList.contains('cell-input')||active.tagName==='SELECT')) return;
+    event.preventDefault();
+    clearSelection(eid);
+  }
+}
+
+function clearSelection(eid){
+  if(!sel||sel.eid!==eid) return;
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  snap();
+  const minR=Math.min(sel.r0,sel.r1),maxR=Math.max(sel.r0,sel.r1);
+  const minC=Math.min(sel.c0,sel.c1),maxC=Math.max(sel.c0,sel.c1);
+  for(let ri=minR;ri<=maxR;ri++){
+    for(let ci=minC;ci<=maxC;ci++){
+      const p=e.props[ci];
+      if(p?.link?.linkType==='lookup'||p?.link?.linkType==='rollup') continue;
+      if(e.rows[ri]) e.rows[ri][ci]='';
+    }
+  }
+  renderDT(eid);renderDS();snap();
+}
+
+// ── Paste from Excel/Sheets ──────────────
+function handlePaste(event,eid){
+  event.preventDefault();
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  const text=event.clipboardData.getData('text/plain');
+  if(!text.trim()) return;
+
+  // Parse TSV (Excel/Sheets copies as tab-separated, rows separated by \n)
+  const rows=text.trimEnd().split(/\r?\n/).map(row=>row.split('\t'));
+  const pasteRows=rows.length, pasteCols=Math.max(...rows.map(r=>r.length));
+
+  // Anchor: use selection anchor or default 0,0
+  const startR=sel?.eid===eid?Math.min(sel.r0,sel.r1):0;
+  const startC=sel?.eid===eid?Math.min(sel.c0,sel.c1):0;
+
+  snap();
+
+  // Auto-add columns if paste is wider than current props
+  const neededCols=(startC+pasteCols)-e.props.length;
+  for(let i=0;i<neededCols;i++){
+    e.props.push({id:uid(),name:`Col ${e.props.length+1}`,type:'text'});
+    e.rows.forEach(r=>r.push(''));
+    renderCard(eid);
+  }
+
+  // Auto-add rows if paste is taller
+  const neededRows=(startR+pasteRows)-e.count;
+  for(let i=0;i<neededRows;i++){
+    e.rows.push(Array(e.props.length).fill(''));
+    e.count++;
+  }
+
+  // Write values
+  const pastedCells=[];
+  rows.forEach((row,dr)=>{
+    row.forEach((val,dc)=>{
+      const ri=startR+dr, ci=startC+dc;
+      const p=e.props[ci];
+      if(!p||p.link?.linkType==='lookup'||p.link?.linkType==='rollup') return;
+      if(!e.rows[ri]) e.rows[ri]=Array(e.props.length).fill('');
+      e.rows[ri][ci]=val;
+      pastedCells.push({ri,ci});
+    });
+  });
+
+  // Update selection to cover pasted range
+  sel={eid,r0:startR,c0:startC,r1:startR+pasteRows-1,c1:startC+pasteCols-1};
+
+  renderDT(eid);renderDS();renderCard(eid);snap();
+
+  // Flash pasted cells
+  setTimeout(()=>{
+    const tbl=document.getElementById('tbl-'+eid);
+    if(!tbl) return;
+    pastedCells.forEach(({ri,ci})=>{
+      const td=tbl.querySelector(`tr[data-ri="${ri}"] td[data-pi="${ci}"]`);
+      if(td){td.classList.add('paste-flash');setTimeout(()=>td.classList.remove('paste-flash'),400);}
+    });
+  },30);
+
+  toast(`${pasteRows}×${pasteCols} collé${pasteRows>1||pasteCols>1?'es':''}`+(neededCols>0?` (+${neededCols} colonne${neededCols>1?'s':''})`:'')+( neededRows>0?` (+${neededRows} ligne${neededRows>1?'s':''})`:'' ));
+}
+
+// ── Fill handle drag (pull-down to fill) ──
+function startFillDrag(event,eid,ri,pi){
+  event.preventDefault();
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  const val=e.rows[ri]?.[pi]??'';
+  fillDragging=true;
+  fillStart={eid,ri,pi,val,endRi:ri};
+
+  const tbl=document.getElementById('tbl-'+eid);
+
+  const onMove=ev=>{
+    const td=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('td[data-ri]');
+    if(!td) return;
+    const targetRi=parseInt(td.dataset.ri);
+    if(isNaN(targetRi)||targetRi<=ri) return;
+    fillStart.endRi=targetRi;
+    // Preview
+    tbl?.querySelectorAll('.fill-prev').forEach(t=>t.classList.remove('fill-prev'));
+    for(let r=ri+1;r<=targetRi;r++){
+      const t=tbl?.querySelector(`tr[data-ri="${r}"] td[data-pi="${pi}"]`);
+      if(t) t.classList.add('fill-prev');
+    }
+  };
+  const onUp=()=>{
+    document.removeEventListener('mousemove',onMove);
+    document.removeEventListener('mouseup',onUp);
+    tbl?.querySelectorAll('.fill-prev').forEach(t=>t.classList.remove('fill-prev'));
+    if(fillStart.endRi>ri) doFillDown(eid,ri,pi,fillStart.endRi);
+    fillDragging=false; fillStart=null;
+  };
+  document.addEventListener('mousemove',onMove);
+  document.addEventListener('mouseup',onUp);
+}
+
+function doFillDown(eid,ri,pi,endRi){
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  snap();
+  const srcVal=e.rows[ri]?.[pi]??'';
+  // Try to detect numeric series: if source is a number, increment
+  const num=parseFloat(srcVal);
+  const isNum=!isNaN(num)&&String(srcVal).trim()!=='';
+  // Check if row above (ri-1) also has a number to detect step
+  const prevVal=ri>0?e.rows[ri-1]?.[pi]??'':null;
+  const prevNum=prevVal!==null?parseFloat(prevVal):NaN;
+  const step=(!isNaN(prevNum)&&isNum)?num-prevNum:1;
+
+  for(let r=ri+1;r<=endRi;r++){
+    while(e.rows.length<=r){ e.rows.push(Array(e.props.length).fill('')); e.count++; }
+    e.rows[r][pi]=isNum?String(num+(r-ri)*step):srcVal;
+  }
+  renderDT(eid);renderDS();snap();
+}
+
+// ── Column drag-to-reorder ───────────────
+let colDragSrc=null; // {eid, pi}
+
+function colDragStart(event,eid,pi){
+  event.stopPropagation();
+  colDragSrc={eid,pi};
+  event.dataTransfer.effectAllowed='move';
+  event.dataTransfer.setData('text/plain',String(pi));
+  setTimeout(()=>{
+    const th=document.querySelector(`#tbl-${eid} thead th[data-pi="${pi}"]`);
+    if(th) th.classList.add('col-dragging');
+  },0);
+}
+
+function colDragOver(event,eid,pi){
+  if(!colDragSrc||colDragSrc.eid!==eid||colDragSrc.pi===pi) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect='move';
+  // Clear previous indicators
+  document.querySelectorAll('.col-drag-over-left,.col-drag-over-right').forEach(el=>{
+    el.classList.remove('col-drag-over-left','col-drag-over-right');
+  });
+  const th=document.querySelector(`#tbl-${eid} thead th[data-pi="${pi}"]`);
+  if(!th) return;
+  const rect=th.getBoundingClientRect();
+  const mid=rect.left+rect.width/2;
+  th.classList.add(event.clientX<mid?'col-drag-over-left':'col-drag-over-right');
+}
+
+function colDragLeave(event){
+  event.target.closest('th')?.classList.remove('col-drag-over-left','col-drag-over-right');
+}
+
+function colDrop(event,eid,tgtPi){
+  event.preventDefault();
+  document.querySelectorAll('.col-drag-over-left,.col-drag-over-right').forEach(el=>{
+    el.classList.remove('col-drag-over-left','col-drag-over-right');
+  });
+  if(!colDragSrc||colDragSrc.eid!==eid) return;
+  const srcPi=colDragSrc.pi;
+  if(srcPi===tgtPi) return;
+
+  // Determine insert position
+  const th=document.querySelector(`#tbl-${eid} thead th[data-pi="${tgtPi}"]`);
+  const rect=th?.getBoundingClientRect();
+  const insertAfter=rect&&event.clientX>=rect.left+rect.width/2;
+  let insertAt=insertAfter?tgtPi+1:tgtPi;
+  if(srcPi<insertAt) insertAt--; // compensate for removal
+
+  snap();
+  const e=entities.find(e=>e.id===eid);if(!e) return;
+  // Move prop
+  const [prop]=e.props.splice(srcPi,1);
+  e.props.splice(insertAt,0,prop);
+  // Move each row's data
+  e.rows.forEach(row=>{
+    const [val]=row.splice(srcPi,1);
+    row.splice(insertAt,0,val);
+  });
+  renderCard(eid);renderDT(eid);renderDS();snap();
+  toast(`Colonne déplacée`);
+}
+
+function colDragEnd(event){
+  document.querySelectorAll('.col-dragging,.col-drag-over-left,.col-drag-over-right').forEach(el=>{
+    el.classList.remove('col-dragging','col-drag-over-left','col-drag-over-right');
+  });
+  colDragSrc=null;
+}
+
+// ═══════════════════════════════════════
+// ENRICHIR — clic droit sur une cellule
+// ═══════════════════════════════════════
+let enrichCtx = null;
+// {eid, ri, pi, keyVal, checkedPropIds: Set}
+
+function cellRightClick(event, eid, ri, pi){
+  event.preventDefault();
+  event.stopPropagation();
+  closeEnrich();
+
+  const e = entities.find(e=>e.id===eid);
+  if(!e) return;
+  const prop = e.props[pi];
+  // Don't open on computed columns
+  if(prop?.link?.linkType==='lookup'||prop?.link?.linkType==='rollup') return;
+
+  const keyVal = String(e.rows[ri]?.[pi]||'').trim();
+
+  enrichCtx = {eid, ri, pi, keyVal, checkedPropIds: new Set(), forWholeColumn: false};
+
+  // Position panel near the cell
+  const panel = document.getElementById('enrichPanel');
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let left = event.clientX + 8, top = event.clientY + 8;
+  panel.classList.add('show');
+  // Adjust after render so we know panel size
+  requestAnimationFrame(()=>{
+    const pw = panel.offsetWidth, ph = panel.offsetHeight;
+    if(left+pw > vw-8) left = event.clientX - pw - 4;
+    if(top+ph > vh-8) top = event.clientY - ph - 4;
+    panel.style.left = Math.max(4,left)+'px';
+    panel.style.top  = Math.max(4,top)+'px';
+  });
+
+  // Header
+  document.getElementById('enrichKeyVal').textContent = keyVal || '(cellule vide)';
+
+  renderEnrichBody();
+}
+
+function renderEnrichBody(){
+  if(!enrichCtx) return;
+  const {eid, ri, pi, keyVal, checkedPropIds} = enrichCtx;
+  const srcE = entities.find(e=>e.id===eid);
+  if(!srcE) return;
+
+  // Find all matching info across other entities
+  // Strategy: for each other entity, for each of its rows,
+  // check if ANY column value matches keyVal exactly (case-insensitive, trimmed).
+  // If it does, list all OTHER columns of that row as available enrichments.
+
+  const norm = v => String(v||'').trim().toLowerCase();
+  const nKey = norm(keyVal);
+
+  const candidates = []; // [{propName, propId, tgtEid, tgtRi, tgtPi, value, alreadyPresent}]
+
+  if(nKey){
+    entities.forEach(tgtE=>{
+      if(tgtE.id===eid) return;
+      tgtE.rows.forEach((row, tgtRi)=>{
+        // Does any column in this row match keyVal?
+        const matchPi = row.findIndex(v => norm(v)===nKey);
+        if(matchPi === -1) return;
+        // Offer all OTHER columns of this row as enrichments
+        tgtE.props.forEach((tgtProp, tgtPi)=>{
+          if(tgtPi === matchPi) return; // skip the match column itself
+          if(tgtProp.link?.linkType==='lookup'||tgtProp.link?.linkType==='rollup') return;
+          const val = String(row[tgtPi]||'').trim();
+          if(!val) return; // skip empty values
+          // Check if this prop name already exists in source entity
+          const alreadyPresent = srcE.props.some(p=>p.name===tgtProp.name);
+          candidates.push({
+            propName: tgtProp.name,
+            propId: tgtProp.id,
+            tgtEid: tgtE.id,
+            tgtPropId: tgtProp.id,
+            tgtPi,
+            matchPi,
+            tgtRi,
+            value: val,
+            alreadyPresent,
+            uid: tgtE.id+'::'+tgtProp.id
+          });
+        });
+      });
+    });
+  }
+
+  // Deduplicate by propName+value (keep first occurrence)
+  const seen = new Map();
+  const deduped = [];
+  candidates.forEach(c=>{
+    const key = c.propName+'||'+c.value;
+    if(!seen.has(key)){ seen.set(key,true); deduped.push(c); }
+  });
+
+  const body = document.getElementById('enrichBody');
+  const subtitle = document.getElementById('enrichSubtitle');
+
+  if(!nKey){
+    subtitle.textContent = '';
+    body.innerHTML = `<div class="enrich-empty">Cellule vide — saisis une valeur d'abord pour trouver des informations associées.</div>`;
+    document.getElementById('enrichApplyBtn').disabled = true;
+    return;
+  }
+
+  if(!deduped.length){
+    subtitle.textContent = `Aucune info trouvée pour « ${keyVal} » dans les autres tables.`;
+    body.innerHTML = `<div class="enrich-empty">Aucune correspondance. Cette valeur n'existe dans aucune autre table.</div>`;
+    document.getElementById('enrichApplyBtn').disabled = true;
+    return;
+  }
+
+  subtitle.textContent = `Infos disponibles pour « ${keyVal} » :`;
+
+  body.innerHTML = deduped.map(c=>{
+    const isChecked = checkedPropIds.has(c.uid);
+    return `<div class="enrich-item${isChecked?' checked':''}" onclick="toggleEnrichItem('${c.uid}',this)">
+      <div class="enrich-check"><span class="enrich-check-icon">✓</span></div>
+      <div class="enrich-prop-name">${X(c.propName)}</div>
+      <div class="enrich-prop-val">${X(c.value)}</div>
+      ${c.alreadyPresent?`<span class="enrich-already">déjà présente</span>`:''}
+    </div>`;
+  }).join('');
+
+  // Store candidates on ctx for apply step
+  enrichCtx._candidates = deduped;
+  updateEnrichApplyBtn();
+}
+
+function toggleEnrichItem(uid, el){
+  if(!enrichCtx) return;
+  if(enrichCtx.checkedPropIds.has(uid)){
+    enrichCtx.checkedPropIds.delete(uid);
+    el.classList.remove('checked');
+  } else {
+    enrichCtx.checkedPropIds.add(uid);
+    el.classList.add('checked');
+  }
+  updateEnrichApplyBtn();
+  updateEnrichColOpt();
+}
+
+function toggleEnrichColOpt(){
+  if(!enrichCtx) return;
+  enrichCtx.forWholeColumn = !enrichCtx.forWholeColumn;
+  const opt = document.getElementById('enrichColOpt');
+  const chk = document.getElementById('enrichColCheck');
+  opt.classList.toggle('active', enrichCtx.forWholeColumn);
+  chk.textContent = enrichCtx.forWholeColumn ? '✓' : '';
+  updateEnrichApplyBtn();
+}
+
+function updateEnrichColOpt(){
+  if(!enrichCtx) return;
+  const {eid, pi, checkedPropIds} = enrichCtx;
+  const opt = document.getElementById('enrichColOpt');
+  const hasChecked = checkedPropIds.size > 0;
+  opt.classList.toggle('visible', hasChecked);
+  if(hasChecked){
+    // Count how many rows in the column have a non-empty value that could be matched
+    const srcE = entities.find(e=>e.id===eid);
+    if(srcE){
+      const filledRows = srcE.rows.filter(r=>String(r[pi]||'').trim()).length;
+      document.getElementById('enrichColCount').textContent =
+        `(${filledRows} ligne${filledRows!==1?'s':''} remplies dans cette colonne)`;
+    }
+  } else {
+    // Reset the whole-column toggle if unchecking everything
+    if(enrichCtx.forWholeColumn){
+      enrichCtx.forWholeColumn = false;
+      opt.classList.remove('active');
+      document.getElementById('enrichColCheck').textContent = '';
+    }
+  }
+}
+
+function updateEnrichApplyBtn(){
+  if(!enrichCtx) return;
+  const btn = document.getElementById('enrichApplyBtn');
+  const n = enrichCtx.checkedPropIds.size;
+  const wholecol = enrichCtx.forWholeColumn;
+  btn.disabled = n===0;
+  if(n===0){
+    btn.textContent = 'Ajouter les infos sélectionnées';
+  } else if(wholecol){
+    const srcE = entities.find(e=>e.id===enrichCtx.eid);
+    const filledRows = srcE ? srcE.rows.filter(r=>String(r[enrichCtx.pi]||'').trim()).length : '?';
+    btn.textContent = `Appliquer ${n} info${n>1?'s':''} à toute la colonne (${filledRows} lignes)`;
+  } else {
+    btn.textContent = `Ajouter ${n} info${n>1?'s':''} à cette ligne`;
+  }
+}
+
+function applyEnrich(){
+  if(!enrichCtx) return;
+  const {eid, ri, pi, checkedPropIds, _candidates, forWholeColumn} = enrichCtx;
+  if(!checkedPropIds.size||!_candidates) return;
+
+  const srcE = entities.find(e=>e.id===eid);
+  if(!srcE) return;
+
+  snap();
+
+  const selected = _candidates.filter(c=>checkedPropIds.has(c.uid));
+
+  // Ensure all destination columns exist first
+  selected.forEach(c=>{
+    if(srcE.props.findIndex(p=>p.name===c.propName)===-1){
+      srcE.props.push({id:uid(), name:c.propName, type:'text'});
+      srcE.rows.forEach(r=>r.push(''));
+    }
+  });
+
+  if(!forWholeColumn){
+    // Single row mode — write only the current row
+    selected.forEach(c=>{
+      const destPi = srcE.props.findIndex(p=>p.name===c.propName);
+      if(!srcE.rows[ri]) srcE.rows[ri]=Array(srcE.props.length).fill('');
+      while(srcE.rows[ri].length < srcE.props.length) srcE.rows[ri].push('');
+      srcE.rows[ri][destPi] = c.value;
+    });
+
+    closeEnrich();
+    renderCard(eid); renderDT(eid); renderDS(); snap();
+    toast(`${selected.length} info${selected.length>1?'s':''} ajoutée${selected.length>1?'s':''} pour cette ligne`);
+
+  } else {
+    // Whole-column mode:
+    // For each row that has a value in column pi, find matching info in the other tables
+    // using the same logic as renderEnrichBody but applied row by row
+    const norm = v => String(v||'').trim().toLowerCase();
+
+    // Build a per-candidate lookup: tgtEid+tgtPi → Map(normVal → resolved value)
+    // We precompute this once for performance
+    const lookups = new Map(); // uid → Map(normMatchVal → propValue)
+    selected.forEach(c=>{
+      const tgtE = entities.find(e=>e.id===c.tgtEid);
+      if(!tgtE) return;
+      const map = new Map();
+      tgtE.rows.forEach(row=>{
+        const matchVal = norm(row[c.matchPi]);
+        const propVal = String(row[c.tgtPi]||'').trim();
+        if(matchVal && propVal && !map.has(matchVal)) map.set(matchVal, propVal);
+      });
+      lookups.set(c.uid, map);
+    });
+
+    let filled = 0, skipped = 0;
+    srcE.rows.forEach((row, rowIdx)=>{
+      const keyVal = norm(row[pi]);
+      if(!keyVal){ skipped++; return; }
+
+      let rowFilled = false;
+      selected.forEach(c=>{
+        const destPi = srcE.props.findIndex(p=>p.name===c.propName);
+        const lkp = lookups.get(c.uid);
+        const resolved = lkp?.get(keyVal);
+        if(resolved!==undefined){
+          while(row.length < srcE.props.length) row.push('');
+          row[destPi] = resolved;
+          rowFilled = true;
+        }
+      });
+      if(rowFilled) filled++;
+      else skipped++;
+    });
+
+    closeEnrich();
+    renderCard(eid); renderDT(eid); renderDS(); snap();
+    const skipMsg = skipped ? ` · ${skipped} ligne${skipped>1?'s':''} sans correspondance` : '';
+    toast(`${filled} ligne${filled>1?'s':''} enrichie${filled>1?'s':''}${skipMsg}`);
+  }
+}
+
+function closeEnrich(){
+  document.getElementById('enrichPanel').classList.remove('show');
+  enrichCtx = null;
+}
+
+// Close enrichir panel on outside click
+document.addEventListener('click', e=>{
+  const panel = document.getElementById('enrichPanel');
+  if(panel?.classList.contains('show') && !panel.contains(e.target)){
+    closeEnrich();
+  }
+});
+
+init(); demo();
+</script>
+</body>
+</html>
